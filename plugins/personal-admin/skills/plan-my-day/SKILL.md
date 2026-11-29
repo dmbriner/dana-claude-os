@@ -32,7 +32,7 @@ When Dana says the morning (or the day so far) didn't happen ("I didn't do anyth
 ## 1. Capture the dump
 Pull every to-do out of Dana's message, however messy. For each one:
 - **Check Notion Tasks first** (one SQL query on open tasks). If a matching open task exists, update it (Do Date, Effort, Priority) instead of creating a duplicate. If the query shows exact duplicates (same name, not Done), list them in one line and offer to merge them.
-- Otherwise create it in Tasks with: Name (short, verb first), Area, Kind, Priority, **Effort (min)** in multiples of 25, **Do Date** (when Dana plans to do it), **Deadline** only if there's a real external due date, and relations (Class, Firm, Person, Opportunity) when obvious.
+- Otherwise create it in Tasks with: Name (short, verb first), Area, Kind, Priority, **Effort (min)** in multiples of 25, **Do Date** (when Dana plans to do it: **one single day, never a date range**; no end date), **Deadline** only if there's a real external due date, and relations (Class, Firm, Person, Opportunity) when obvious.
 - Put a `First tiny step:` line at the top of each task page: one physical action that takes under 2 minutes ("open PS10 and do question 1 only"). For study tasks, also put the material itself on the page (a short explainer plus practice questions), so starting means only reading.
 - Anything that needs another skill gets that skill: thank-you or outreach email → `outreach-email` / `email-assistant` (draft only, never send); coffee chat → `coffee-chat-prep`; event email → `add-event`; times to offer → `scheduling`.
 
@@ -41,11 +41,12 @@ Pull every to-do out of Dana's message, however messy. For each one:
 - List events from **every** calendar in `profile.calendars` for the planning window, including `canvas` (assignment due dates) and `assignments`. Booked events and classes are busy. Reference-calendar holds are not.
 - **Flag conflicts** (two events at once) in one line each, and ask which one Dana is going to. Don't fix them silently.
 - Pull open Tasks with Do Date ≤ the planning day, or Deadline within 7 days. Canvas due dates count as deadlines: put them on the matching task.
-- Overdue tasks that aren't carry-over from step 0 (Do Date in the past, not Done, no focus block): give the count and the top 3 by deadline in one line, and ask "today, spread over this week, or drop?" Never bulk-change them without asking.
+- Overdue tasks that aren't carry-over from step 0 (Do Date in the past, not Done, no focus block): give the count and the top 3 by deadline in one line, and ask "today, a later day this week, or drop?" (each task still gets one day) Never bulk-change them without asking.
 
 ## 3. Build the plan
 - Find free windows with `plugins/personal-admin/skills/scheduling/free_windows.py`. Existing future focus blocks count as busy unless they're for a carry-over task being reordered.
 - Use 25-minute blocks with 5 minutes between them, and a 10-minute break after every 2 blocks. A 50-minute task becomes two blocks ("round 1 of 2").
+- **One task, one day.** All of a task's blocks go on the same day as its Do Date. Never set a Notion date range or spread one task's blocks over several days. If a task is too big for one day, split it into separate tasks ("<task>, part 1 of 2"), each with its own single-day Do Date. When a task moves, move the whole Do Date to the new day.
 - Order: deadlines first, then carry-over, then hardest work in the morning. Put email and admin first thing (it clears the head) and low-energy reading at night.
 - **Cap the day at about 6 to 8 blocks**, counting blocks already on the calendar. In restart mode, cap at what's left: roughly one block per free hour. If there's more, say what's moving to tomorrow. A plan Dana can finish beats a full one.
 - Show the plan as one small table per day (When | Block), with an emoji per block type: ✉️ email, 📐 math, 📊 finance class, 🎤 behaviorals, 📖 reading/technicals, 🔎 research. Mark new blocks in **bold** and existing ones as *(on calendar)*.

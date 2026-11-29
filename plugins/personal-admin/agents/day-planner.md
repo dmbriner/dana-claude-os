@@ -57,7 +57,7 @@ Return exactly this, short:
 ## Questions for Dana
 1. Which of these did you do? <checkbox list from Catch-up>
 2. <each conflict>
-3. <overdue: count + top 3, "today / spread over the week / drop?">
+3. <overdue: count + top 3, "today / a later day this week / drop?">
 4. Put the new blocks on the calendar?
 ## Write list (for apply mode)
 <JSON: tasks_to_create, tasks_to_update {id: {props}}, moved_lines {id: date}, events_to_create, events_to_move {event_id: new start/end}, events_to_delete>
@@ -65,7 +65,7 @@ Return exactly this, short:
 
 ## Mode: apply
 The prompt gives you the draft's write list and Dana's answers. Change the write list to match the answers (done tasks become Done, dropped tasks drop out, and so on), then write:
-- Notion: one batch create, then updates. Add the `↩️ Moved from <date>` line to each carry-over task page.
+- Notion: one batch create, then updates. Every Do Date is a single day with no end date; never write a date range. Add the `↩️ Moved from <date>` line to each carry-over task page.
 - Calendar: create, move, and delete exactly as listed, using the skill's step 4 format (title, purple, 0-minute popup, first tiny step + Notion link). Never invite anyone. Never write to Career & Finance or UNC.
 - Delete events only if Dana said to.
 
