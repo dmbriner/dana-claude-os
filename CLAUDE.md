@@ -13,6 +13,7 @@ Check this table before doing a task by hand.
 | Prep for a coffee chat or call | `coffee-chat-prep` skill | recruiting |
 | Look up a person or their deals; where to search (Krugman Insights, BrokerCheck, EDGAR…) | `research-sources` skill | recruiting |
 | Deep dive on a firm, person, panel, or deal: interactive dossier + Notion + Word + email (/deep-dive) | `deep-dive` skill → `person-`, `firm-`, `deal-`, `market-researcher`, then `interview-coach` + `fact-checker` agents | recruiting |
+| Pull a firm's primary sources into one folder as PDFs: 10-Ks, 10-Qs, earnings releases, proxies, press releases, reports, Form ADV, careers pages, any web page → PDF (/source-pack) | `source-pack` skill | recruiting |
 | Interview prep: firm, deals, technicals, behaviorals, mock interview | `interview-prep` skill | recruiting |
 | Event email → Career & Finance calendar | `add-event` skill | recruiting |
 | Networking / cold outreach email draft (Kenan-Flagler Mail) | `outreach-email` skill | recruiting |
