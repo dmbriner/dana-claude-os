@@ -4,7 +4,7 @@
   python3 -I source_pack.py --cik 1113169 --ticker TROW --firm "T. Rowe Price" [--years 3] [--urls urls.json]
          [--web URL ...] [--out DIR] [--no-sec] [--dry-run]
 
-SEC part (automatic, from EDGAR): 10-K, 10-Q, earnings 8-Ks with their EX-99 exhibits,
+SEC part (automatic, from EDGAR): 10-K (or 20-F for foreign filers; their 6-Ks are skipped), 10-Q, earnings 8-Ks with their EX-99 exhibits,
 other 8-Ks (leadership, M&A, Reg FD) with exhibits, proxy statements (DEF 14A), annual
 reports to shareholders (ARS). Every filing document is saved as a PDF.
 
@@ -23,10 +23,10 @@ SEC_UA = "dana-claude-os source-pack/1.0 (personal research)"
 WEB_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-SEC_FOLDERS = {"10-K": "01 SEC Filings/10-K Annual Reports", "10-Q": "01 SEC Filings/10-Q Quarterly Reports",
+SEC_FOLDERS = {"10-K": "01 SEC Filings/10-K Annual Reports", "20-F": "01 SEC Filings/20-F Annual Reports", "10-Q": "01 SEC Filings/10-Q Quarterly Reports",
                "8-K earnings": "01 SEC Filings/8-K Earnings Releases", "8-K": "01 SEC Filings/8-K Other Events",
                "DEF 14A": "01 SEC Filings/Proxy Statements", "ARS": "01 SEC Filings/Annual Report to Shareholders"}
-ITEM_NAMES = {"1.01": "Material Agreement", "2.01": "Acquisition", "2.02": "Earnings", "5.02": "Leadership Change",
+ITEM_NAMES = {"1.01": "Material Agreement", "2.01": "Acquisition", "2.02": "Earnings", "2.06": "Impairment", "5.02": "Leadership Change",
               "5.07": "Shareholder Vote", "7.01": "Reg FD", "8.01": "Other Event"}
 
 
@@ -120,10 +120,10 @@ def plan_sec(cik, tk, years, include_other_8k=True):
     for f in rows:  # newest first
         form, date, acc, doc, its = f["form"], f["filingDate"], f["accessionNumber"], f["primaryDocument"], f["items"] or ""
         nod, period = acc.replace("-", ""), f["reportDate"] or date
-        if form == "10-K" and n10k < years:
+        if form in ("10-K", "20-F") and n10k < years:  # 20-F = annual report of a foreign filer
             n10k += 1
-            items.append(dict(folder=SEC_FOLDERS["10-K"], url=f"{base}/{nod}/{doc}", date=date,
-                              name=f"{date}_{tk}_10-K_FY{period[:4]}", title=f"10-K for fiscal {period[:4]}"))
+            items.append(dict(folder=SEC_FOLDERS[form], url=f"{base}/{nod}/{doc}", date=date,
+                              name=f"{date}_{tk}_{form}_FY{period[:4]}", title=f"{form} for fiscal {period[:4]}"))
         elif date < cutoff:
             continue
         elif form == "10-Q":
@@ -134,6 +134,8 @@ def plan_sec(cik, tk, years, include_other_8k=True):
                               name=f"{date}_{tk}_{form.replace(' ', '')}", title=f"{form} filed {date}"))
         elif form == "8-K":
             codes = [c.strip() for c in its.split(",") if c.strip() and c.strip() != "9.01"]
+            if not codes or set(codes) <= {"5.03", "3.03"}:
+                continue  # exhibit-only or charter/preferred-stock housekeeping filings
             earn = "2.02" in codes
             if not earn and not include_other_8k:
                 continue
@@ -271,6 +273,8 @@ def main():
     for url, r in prev.items():  # keep earlier rows that weren't re-planned this run
         if url not in seen:
             p = root / r["folder"] / r["file"]
+            if r["status"] in ("saved", "kept") and not p.exists():
+                continue  # file was deleted or renamed by hand since the last run: drop it from the index
             log.append(dict(folder=r["folder"], file=r["file"], path=p, title=r["title"], date=r["date"] or None,
                             status="kept" if p.exists() else r["status"], url=url))
     if not a.dry_run:

@@ -23,8 +23,12 @@ Dana wants the originals in one place, not answers. This skill fills
 | `07 Insights and Outlook` | the firm's market outlook and research pieces |
 | `08 Careers and Programs` | careers and internship pages and the live job postings for Dana's target program |
 | `09 Industry Context` | 2–4 industry reports that explain the firm's market (ICI, Fed notes, trade groups) |
+| `10 <Group> Deals` | when Dana names a group (e.g. Citi Industrials, Barclays Healthcare ECM): the filings for that group's recent deals (merger proxies, 424B prospectuses, press releases) |
 
-For private firms (no EDGAR filings), skip `01` and lean on `02`–`09`: Form ADV is often the best primary source for a private investment firm.
+Add subfolders like `02a Investor Day 2026` or `02b Quarterly Earnings (IR)` when the firm's IR site has presentations, financial supplements and call transcripts. Transcripts aren't filed with the SEC, so they're worth getting.
+
+- **Foreign filers** (e.g. Barclays) file a 20-F instead of a 10-K and 6-Ks instead of 8-Ks. The script saves the 20-Fs and skips the 6-Ks (mostly share-buyback and dealing notices); get results packs from the firm's IR site instead.
+- **Private firms** (no EDGAR filings of their own, e.g. Barings) skip `01` for the parent and lean on `02`–`09`. Form ADV is often the best primary source; find the CRD with `https://api.adviserinfo.sec.gov/search/firm?query=<name>`. If the firm runs a public vehicle (a BDC or closed-end fund), run step 1 on that vehicle's CIK with `--years 2 --no-other-8k`.
 
 ## Steps
 
@@ -38,9 +42,11 @@ For private firms (no EDGAR filings), skip `01` and lean on `02`–`09`: Form AD
    - Harvest links from the firm's hub pages (home, about, press room, careers, insights) with headless Chrome: `"<Chrome>" --headless=new --user-data-dir=<tmp> --virtual-time-budget=15000 --dump-dom <url>`, then grep the `href`s. Also grab every `.pdf` link on those pages.
    - Add the Form ADV PDFs from adviserinfo.sec.gov (Part 1A: `reports.adviserinfo.sec.gov/reports/ADV/<CRD>/PDF/<CRD>.pdf`).
    - Add the bios of the people Dana is meeting, the live postings for her target program, and 2–4 industry reports.
-   - Reuse anything already in a deep-dive or coffee-chat brief for that firm.
+   - Reuse anything already in a deep-dive or coffee-chat brief for that firm (Notion People and Firms pages list the deal filings).
+   - **Group deals.** When Dana names a group, find its deals with EDGAR full-text search (`https://efts.sec.gov/LATEST/search-index?q="<bank's legal name>"&forms=424B4&dateRange=custom&startdt=<YYYY-MM-DD>&enddt=<YYYY-MM-DD>`, also `424B7`, `424B5`, `DEFM14A`, `PREM14A`), filter hits by the `sics` industry codes for the sector, drop plain bond deals unless they belong, keep the final filing per deal, and title each one with what the deal was. A prospectus that names the bank doesn't always mean the bank was a bookrunner: say "naming <bank>" unless a brief confirms the role.
+   - Sites with a visitor gate (e.g. "choose your role"): look for the public path (Barings uses `/en-us/guest/`).
 
-   Then run it, after step 1 finishes, so the two runs don't write the index at the same time:
+   Then run it, after step 1 finishes, so the two runs don't write the same firm's index at the same time (different firms can run in parallel):
    ```
    python3 -I <skill dir>/tools/source_pack.py --firm "<Firm>" --urls <scratchpad>/<slug>_urls.json
    ```
@@ -48,7 +54,8 @@ For private firms (no EDGAR filings), skip `01` and lean on `02`–`09`: Form AD
 
 3. **Check the result.** Read the "not saved" list the script prints. Then:
    - **Blocked sites:** some sites (often investor-relations hosts behind Akamai) refuse every automated request, including headless Chrome. Don't try to get around a block. Tell Dana which pages and why, and that the same material is usually in the SEC filings (earnings releases are 8-K exhibits). If she wants those pages anyway, she can open them in her own browser and print to PDF (⌘P → Save as PDF) into the right folder, and the next run will index them.
-   - **Redirects:** a page that redirected to the home page prints as the home page. Spot-check the PDFs whose titles are bios or old URLs, and delete any that are just the home page.
+   - **Redirects and blanks:** a page that redirected prints as the home page, and some pages print blank. Run a quick text check on page 1 of every web PDF (pypdf), delete any that are blank, the home page, or duplicates, and the next run drops them from the index.
+   - **Timeouts:** a page that times out twice usually redirects somewhere slow; skip it if a sibling page covers the same thing.
 
 4. **Reply.** Tell Dana how many files are in each folder, what couldn't be saved and why, and give the path to `00 Index.html`. Offer one next step, like the order to read things in (the latest 10-K's Business and MD&A sections first, then the latest earnings release, then the proxy's pay section).
 
