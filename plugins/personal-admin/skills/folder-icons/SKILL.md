@@ -27,7 +27,7 @@ House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/
 
 ## Aliases
 
-Dana keeps styled aliases for folders she opens a lot: `Academics/UNC`, `Academics/CFCC`, and `Career & Finance/Work History/` (one alias per past employer). Make one with Finder, then give it the same icon (Finder adds the arrow badge):
+Dana keeps styled aliases for folders she opens a lot: Desktop (UNC, Investors Title, Pacific Avenue Capital Partners), `Academics/UNC`, `Academics/CFCC`, and `Career & Finance/Work History/` (one alias per past employer). Make one with Finder, then give it the same icon (Finder adds the arrow badge):
 
 ```
 osascript -e 'tell application "Finder" to set a to make new alias file at (POSIX file "<where>" as alias) to (POSIX file "<target folder>" as alias)' -e 'tell application "Finder" to set name of a to "<name>"'
