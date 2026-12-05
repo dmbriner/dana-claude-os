@@ -5,7 +5,7 @@ description: Give a folder a custom Finder icon in Dana's house style, a macOS f
 
 # Folder icons
 
-House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/Institutions/` (and their key subfolders, e.g. `UNC/Kenan-Flagler`) uses the same macOS folder shape, filled with the brand color, with the organization's **real logo from the internet in white**, centered slightly below middle and fit to the same box (600×250 of a 1024 canvas). Dana asked for real pulled logos, not letters. Use a white Didot monogram (`make_icon.js ... text`) only when no usable logo exists or Dana's own project has none (e.g. Variant "V", Resale & Rental "R&R").
+House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/Institutions/` (and their key subfolders, e.g. `UNC/Kenan-Flagler`) uses the same macOS folder shape, filled with the brand color, with the organization's **real logo from the internet in white**, centered slightly below middle and fit to the same box (600×250 of a 1024 canvas). Dana asked for real pulled logos, not letters. Use a white Didot monogram (`make_icon.js ... text`) only when no usable logo exists or Dana's own project has none (e.g. Resale & Rental "R&R"). Small sites often serve their mark from a second domain or the App Store (`itunes.apple.com/lookup?id=<app id>` → artworkUrl512).
 
 `firms.tsv` lists every folder done so far: name, brand hex, and `logo` or `text:<monogram>`.
 
