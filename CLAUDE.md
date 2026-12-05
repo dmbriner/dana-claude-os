@@ -16,6 +16,7 @@ Check this table before doing a task by hand.
 | Firm research: one exhaustive linked HTML on a firm + group (business model, how groups work together, who originates, deals, people, every assumption), from the firm's source folder (/firm-research) | `firm-research` skill → `firm-`, `deal-`, `person-researcher` agents | recruiting |
 | Pull a firm's primary sources into one folder as PDFs: 10-Ks, 10-Qs, earnings releases, proxies, press releases, reports, Form ADV, careers pages, any web page → PDF (/source-pack) | `source-pack` skill | recruiting |
 | Interview prep: firm, deals, technicals, behaviorals, mock interview | `interview-prep` skill | recruiting |
+| IB Vine flashcards → "Problem Set N" PDFs of 10 randomized technicals, no repeats (/ib-vine) | `ib-vine` skill | recruiting |
 | Event email → Career & Finance calendar | `add-event` skill | recruiting |
 | Networking / cold outreach email draft (Kenan-Flagler Mail) | `outreach-email` skill | recruiting |
 | Daily outreach audit: what I actually sent vs. offered times, top people to email today, drafts rebuilt, list emailed to me (/outreach-audit) | `outreach-audit` skill | recruiting |
