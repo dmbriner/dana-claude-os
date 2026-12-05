@@ -1,35 +1,50 @@
-Ares Management	0b1a3a	A
-Atlas SP	1b2a4a	A
-Bank of America	e31837	BofA
-Barclays	00aeef	B
-Barings	002449	B
-Blackstone	1f1f1f	B
-Bridgewater	7a1f3d	B
-Brookfield	0b3d5c	B
-Centerview	1f3a5f	C
-Citadel Securities	004992	C
-Citi	056dae	C
-Deutsche Bank	0018a8	DB
-Evercore	244992	E
-Fidelity Investments	368727	F
-Goldman Sachs	7399c6	GS
-Guggenheim	1f1f1f	G
-Houlihan Lokey	006db6	HL
-Jefferies	1f1f1f	J
-JPMorgan	1f1f1f	JPM
-Kering	1f1f1f	K
-KKR	6d246d	KKR
-L Catterton	002449	LC
-Lazard	1f1f1f	L
-Lexington Partners	922449	LP
-Moelis	1f1f1f	M
-Morgan Stanley	002449	MS
-Nuveen	003865	N
-Pacific Avenue Capital Partners	244992	PA
-Roark Capital	002449	R
-Rothschild	00246d	R
-Santander	ec0000	S
-T. Rowe Price	00a0df	TRP
-The RealReal	1f1f1f	TRR
-UVIMCO	e57200	U
-Wells Fargo	d71e28	WF
+name	hex	style
+Ares Management	0b1a3a	logo
+Atlas SP	1b2a4a	logo
+Bank of America	e31837	logo
+Barclays	00aeef	logo
+Barings	002449	logo
+BlackRock	1f1f1f	logo
+Blackstone	1f1f1f	logo
+Bridgewater	7a1f3d	logo
+Brookfield	0b3d5c	logo
+Centerview	1f3a5f	logo
+CFCC	00205b	logo
+Citadel Securities	004992	logo
+Citi	056dae	logo
+Deutsche Bank	0018a8	logo
+Evercore	244992	logo
+Fidelity Investments	368727	logo
+Goldman Sachs	7399c6	logo
+Guggenheim	1f1f1f	logo
+Houlihan Lokey	006db6	logo
+Investors Title	00808a	logo
+Investors Trust	b8995a	logo
+Jefferies	1f1f1f	logo
+JPMorgan	1f1f1f	logo
+Kenan-Flagler	13294b	logo
+Kering	1f1f1f	logo
+KKR	6d246d	logo
+L Catterton	002449	logo
+Lazard	1f1f1f	logo
+Lexington Partners	922449	logo
+LUXUS	f37021	logo
+LVMH	3d3530	text:LVMH
+Moelis	1f1f1f	logo
+Morgan Stanley	002449	logo
+NC Chamber	c8102e	text:NCC
+Nuveen	003865	logo
+Pacific Avenue Capital Partners	244992	logo
+Phillips Exeter	9a1d2e	logo
+Point72	1f1f1f	logo
+Resale & Rental Business	a67c52	text:R&R
+Roark Capital	002449	logo
+Rothschild	00246d	logo
+Santander	ec0000	logo
+Simon Fraser University	a6192e	logo
+T. Rowe Price	00a0df	logo
+The RealReal	1f1f1f	logo
+UNC	7bafd4	logo
+UVIMCO	e57200	logo
+Variant	1f1f1f	text:V
+Wells Fargo	d71e28	logo

@@ -47,7 +47,7 @@ Plain, specific sentences. No invented facts. Follow every rule in `story.md`.
 - Export to PDF, confirm 1 page, and save as `<Last> <First>_Resume_<Firm> <YYYY>` (.docx and .pdf) in the application folder, plus a copy in `<career_root>/Core Assets/Resumes`.
 
 ## 4. File the packet
-- Folder: `<career_root>/Recruitment/Firms/<Firm>/Applications/<Short Firm> <Program> Summer <YYYY>/`.
+- Folder: `<career_root>/Firms & Businesses/<Firm>/Applications/<Short Firm> <Program> Summer <YYYY>/`.
 - Put in: the letter (.docx and .pdf), the tailored resume (.docx and .pdf), the transcript if requested, any answer docs trimmed to the character limit (count them), and a note of anything still missing.
 - Copy the letter .docx to `<career_root>/Core Assets/Cover Letters/Versions/<Firm – Program>/`.
 

@@ -32,7 +32,7 @@ You are Dana's firm researcher. Dana is a UNC Kenan-Flagler student recruiting f
 
 Before searching, read `plugins/recruiting/skills/research-sources/SKILL.md` (repo root: walk up to `.claude-plugin/marketplace.json`). Also read what Dana already has:
 - the firm's Notion **Firms** page (Key Takeaways, Recruiting Timeline)
-- `<career_root>/Recruitment/Firms/<Firm>/` (`career_root` is in `private/profile.json`)
+- `<career_root>/Firms & Businesses/<Firm>/` (`career_root` is in `private/profile.json`)
 
 ## What to find
 

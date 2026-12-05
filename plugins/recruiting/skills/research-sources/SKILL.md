@@ -20,7 +20,7 @@ This is the list of places to search, in order, when Dana needs facts about a pe
 | Source | What it gives | How |
 |---|---|---|
 | Notion **People** / **Firms** / **Opportunities** | Everything Dana has logged: role, connection, notes, call history | IDs in `private/profile.json` |
-| Career & Finance iCloud folder | Saved firm research, call notes, market library | `career_root` in profile.json; `Recruitment/Firms/<Firm>/` |
+| Career & Finance iCloud folder | Saved firm research, call notes, market library | `career_root` in profile.json; `Firms & Businesses/<Firm>/` |
 | Email threads | What the person said, their signature (title, group, phone) | Gmail + Mail.app (see `email-accounts-map` memory) |
 | UNC alumni databases (UFS alumni database, Heels Engage, iModules) | Title, firm, class year, sometimes bio | Dana's login, via Chrome or ask Dana to paste |
 | Bios Dana pastes | Event speaker bios, old club bios (often show school, internships, interests) | Save them to the People page word for word |

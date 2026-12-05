@@ -6,7 +6,7 @@ description: Download a firm's primary sources into one iCloud folder as PDFs, w
 # Source pack
 
 Dana wants the originals in one place, not answers. This skill fills
-`<career_root>/Recruitment/Firms/<Firm>/Sources/` with PDFs, plus `00 Index.html` (open it to browse, grouped by folder, with each file's source link) and `00 Index.csv`.
+`<career_root>/Firms & Businesses/<Firm>/Sources/` with PDFs, plus `00 Index.html` (open it to browse, grouped by folder, with each file's source link) and `00 Index.csv`.
 
 `career_root` comes from `private/profile.json` at the repo root. Re-running is safe: files that already exist are kept, so a second run only adds what's new.
 

@@ -27,7 +27,7 @@ Check this table before doing a task by hand.
 | Park a tangent to come back to (/side-note) | `side-note` skill + `side-note` agent (Haiku, background) | personal-admin |
 | Show all parked side notes (/open-threads) | `open-threads` skill | personal-admin |
 | Make a PDF: scan photos of pages, convert Office/iWork/Markdown, merge, make searchable (/make-pdf) | `make-pdf` skill | personal-admin |
-| Custom Finder folder icons: brand-color folder + white monogram, house style (/folder-icons) | `folder-icons` skill | personal-admin |
+| Custom Finder folder icons: brand-color folder + the real logo in white, for firms, schools and aliases (/folder-icons) | `folder-icons` skill | personal-admin |
 | Organize files, general life admin | `personal-admin` agent | personal-admin |
 | ITC note, model, screen, earnings update | `itc-researcher` agent + ITC skills | itc-research |
 | Review a research draft | `itc-reviewer` agent | itc-research |

@@ -58,7 +58,7 @@ It also reports rotation, characters of OCR text, and a `preview` path.
 
 ## 4. Name and file it
 - **Names:** `NN Source - Title (YYYY-MM-DD).pdf`. NN is a two-digit sequence only when the file belongs to a numbered set, like a reading list. Use the date printed on the document; if only the month is known, use `YYYY-MM`. Example: `08 Piper Sandler - Focus on the Trend, ISM Cycle Likely to Expand Into 2027 (2026-03-02).pdf`.
-- **Where to file it:** follow the iCloud layout in memory (`icloud-filing-layout`). Work readings go to the job's folder under `Career & Finance/Work History/<employer>/`. Market reports go to `Career & Finance/Markets/<Source>/<year>/`. Coursework goes under `Academics/...`. If the right place is unclear, ask once.
+- **Where to file it:** follow the iCloud layout in memory (`icloud-filing-layout`). Work readings go to the job's folder under `Career & Finance/Firms & Businesses/<employer>/` (past employers live with the other firms; `Work History/` only holds aliases). Market reports go to `Career & Finance/Markets/<Source>/<year>/`. Coursework goes under `Academics/...`. If the right place is unclear, ask once.
 - **Originals:** move the source photos to `<dest>/_Source photos/<pdf name without .pdf>/`, named `page N.<ext>`, so they're kept but out of the way. Never delete originals. If a new PDF replaces an older one, move the old PDF to `Misc./_To Delete/<date> <label>/` and add a line to its `_undo-log.tsv`.
 - Append each rename or move to `_rename-log.tsv` in the destination folder (old path, then new path).
 

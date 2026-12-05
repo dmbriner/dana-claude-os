@@ -14,7 +14,7 @@ the source URL and print date). --web URL adds single pages to "10 Saved Pages".
 
 Files that already exist are skipped, so re-running only adds what's new. The script writes
 "00 Index.html" (clickable, grouped by folder) and "00 Index.csv" in the output folder.
-Default output: <career_root>/Recruitment/Firms/<Firm>/Sources (career_root from private/profile.json).
+Default output: <career_root>/Firms & Businesses/<Firm>/Sources (career_root from private/profile.json).
 """
 import argparse, csv, datetime as dt, html, json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -236,7 +236,7 @@ def main():
         root = Path(a.out).expanduser()
     else:
         prof = json.load(open(repo_root() / "private" / "profile.json"))
-        root = Path(prof["career_root"]).expanduser() / "Recruitment" / "Firms" / a.firm / "Sources"
+        root = Path(prof["career_root"]).expanduser() / "Firms & Businesses" / a.firm / "Sources"
     root.mkdir(parents=True, exist_ok=True)
 
     items = []

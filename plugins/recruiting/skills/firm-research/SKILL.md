@@ -5,7 +5,7 @@ description: Build one exhaustive, linked HTML reference on a firm and the group
 
 # Firm research
 
-One HTML file, `00 <Firm> - Firm Overview.html`, in the firm's folder under `<career_root>/Firms/` (find it with `find "<career_root>/Firms" -maxdepth 2 -type d -name "<Firm>"`; older firms may still sit in `Recruitment/Firms/`), inside `Firm Research/`, with a filterable table of contents, every fact linked to a local PDF or a web source, and an appendix linking every file in the folder. It is a reference on the firm, not Dana's answers: no "why me", no drafted responses, nothing about Dana.
+One HTML file, `00 <Firm> - Firm Overview.html`, in the firm's folder under `<career_root>/Firms & Businesses/` (find it with `find "<career_root>/Firms & Businesses" -maxdepth 2 -type d -name "<Firm>"`), inside `Firm Research/`, with a filterable table of contents, every fact linked to a local PDF or a web source, and an appendix linking every file in the folder. It is a reference on the firm, not Dana's answers: no "why me", no drafted responses, nothing about Dana.
 
 How it differs from its neighbors:
 - `deep-dive`: Artifact dossier + Notion + Word + email + drill cards. This skill makes one local HTML document whose links open the PDFs on disk.
