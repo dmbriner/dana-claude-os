@@ -27,7 +27,10 @@ House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/
 
 ## Aliases
 
-Dana keeps styled aliases for folders she opens a lot: Desktop (UNC, Investors Title, Pacific Avenue Capital Partners), `Academics/UNC`, `Academics/CFCC`, and `Career & Finance/Work History/` (one alias per past employer). Make one with Finder, then give it the same icon (Finder adds the arrow badge):
+Rule: the real folder lives with its institution or firm (UNC clubs live in `Academics/Institutions/UNC/Clubs & Organizations/`); aliases are the shortcuts. Student-club logos: Heel Life API `https://heellife.unc.edu/api/discovery/search/organizations?top=6&query=<name>` → `ProfilePicture` → `https://se-images.campuslabs.com/clink/images/<ProfilePicture>?preset=large-sq`, or the club's own slide-deck master images.
+
+
+Dana keeps styled aliases for folders she opens a lot: Desktop (UNC, Phillips Exeter, Investors Title, Pacific Avenue Capital Partners, Alpha Phi), `Career & Finance/Finance Clubs/` (UNC finance clubs), `Involvement/Alpha Phi`, `Academics/UNC`, `Academics/CFCC`, and `Career & Finance/Work History/` (one alias per past employer). Make one with Finder, then give it the same icon (Finder adds the arrow badge):
 
 ```
 osascript -e 'tell application "Finder" to set a to make new alias file at (POSIX file "<where>" as alias) to (POSIX file "<target folder>" as alias)' -e 'tell application "Finder" to set name of a to "<name>"'
