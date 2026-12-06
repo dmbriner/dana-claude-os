@@ -1,6 +1,6 @@
-# Daily Pack (NotebookLM podcast)
+# Daily Markets Pack (NotebookLM podcast)
 
-Replaces the long Daily Recruiting Brief email. Every morning at 6:00 (or at the next wake) the Mac runs Claude headless on `daily-pack.md`, which does the same research as the old cloud routine and saves it as a folder Dana drags into NotebookLM:
+Replaces the long Daily Recruiting Brief email. Every morning at 6:00 (or at the next wake) the Mac runs Claude headless on `daily-pack.md`, which researches markets only (prices, movers, Fed and data, rates/credit/FX, earnings, luxury and consumer, research, firm news, deals, a trend, Industry 101, a concept, an IB concept, the week ahead, a quiz) and saves it as a folder Dana drags into NotebookLM:
 
 ```
 Career & Finance/Daily Packs/<YYYY-MM-DD Weekday>/
@@ -10,16 +10,16 @@ Career & Finance/Daily Packs/<YYYY-MM-DD Weekday>/
   Sources/NN <Section> - <title>.pdf   every article and page the brief cites (max 45)
 ```
 
-A short email (same subject, so the quiz-reply coach still works) says the pack is ready, with the Customize prompt, today's 30 seconds, the do-today checklist, Apply now, and the quiz.
+A short email (same subject, so the quiz-reply coach still works) says the pack is ready, with the Customize prompt, today's 60 seconds, and the quiz. No recruiting, networking, or school content; job postings are covered by `posting-alerts`.
 
 | File | What it does |
 |---|---|
 | `daily-pack.md` | The prompt template (placeholders filled from `private/profile.json` by `../render.py`) |
 | `install.sh` | Renders the prompt into `~/Library/Application Support/dana-daily-pack/` and installs `com.dana.daily-pack` (launchd). Re-run after any edit. |
 | `run.sh` | What launchd runs. `run.sh --force` rebuilds today's pack by hand. Logs: `~/Library/Logs/daily-pack/` |
-| `pack_pdfs.py` | Prints a list of URLs to PDF (reuses source-pack's fetcher), drops bot-check pages |
+| `pack_pdfs.py` | Saves each URL as a clean reader-mode PDF (headless Chrome + trafilatura: article text only, no menus/ads/popups); reports blocked pages |
 | `html2pdf.sh` | Prints a local HTML file to PDF with headless Chrome |
 
 The guide example the prompt models on lives in `private/daily-pack-guide-example.html` (it names real people), and install.sh copies it into the cache because launchd jobs can't read `private/` in iCloud.
 
-Sites that refuse automated access (bls.gov, Business Wire, some Cloudflare-protected news sites) are skipped; the brief still carries their numbers.
+Needs `python3 -m pip install --user trafilatura pypdf`. Sites that refuse automated access (Business Wire, some Cloudflare-protected news sites) are skipped; the brief still carries their numbers.

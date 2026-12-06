@@ -14,7 +14,7 @@ Check this table before doing a task by hand.
 | Look up a person or their deals; where to search (Krugman Insights, BrokerCheck, EDGAR…) | `research-sources` skill | recruiting |
 | Deep dive on a firm, person, panel, or deal: interactive dossier + Notion + Word + email (/deep-dive) | `deep-dive` skill → `person-`, `firm-`, `deal-`, `market-researcher`, then `interview-coach` + `fact-checker` agents | recruiting |
 | Firm research: one exhaustive linked HTML on a firm + group (business model, how groups work together, who originates, deals, people, every assumption), from the firm's source folder (/firm-research) | `firm-research` skill → `firm-`, `deal-`, `person-researcher` agents | recruiting |
-| Daily research pack for NotebookLM: brief + every source as PDF + podcast guide, built at 6am on the Mac; short email (rebuild by hand: `routines/daily-pack/run.sh --force`) | `routines/daily-pack` (launchd `com.dana.daily-pack`) | routines |
+| Daily markets pack for NotebookLM (markets only): brief + every source as a clean PDF + podcast guide, built at 6am on the Mac; short email (rebuild by hand: `routines/daily-pack/run.sh --force`) | `routines/daily-pack` (launchd `com.dana.daily-pack`) | routines |
 | Pull a firm's primary sources into one folder as PDFs: 10-Ks, 10-Qs, earnings releases, proxies, press releases, reports, Form ADV, careers pages, any web page → PDF (/source-pack) | `source-pack` skill | recruiting |
 | Interview prep: firm, deals, technicals, behaviorals, mock interview | `interview-prep` skill | recruiting |
 | IB Vine flashcards → "Problem Set N" PDFs of 10 randomized technicals, no repeats (/ib-vine) | `ib-vine` skill | recruiting |
