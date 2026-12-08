@@ -1,6 +1,6 @@
 # Daily Markets Pack (NotebookLM podcast)
 
-Replaces the long Daily Recruiting Brief email. Every morning at 6:00 (or at the next wake) the Mac runs Claude headless on `daily-pack.md`, which researches markets only (prices, movers, Fed and data, rates/credit/FX, earnings, luxury and consumer, research, firm news, deals, a trend, Industry 101, a concept, an IB concept, the week ahead, a quiz) and saves it as a folder Dana drags into NotebookLM:
+Replaces the long Daily Recruiting Brief email. Every morning at 6:00 (or at the next wake) the Mac runs Claude headless on `daily-pack.md`, which researches markets only (prices, movers, Fed and data, rates/credit/FX, earnings, luxury and consumer, research, firm news, deals, "Then vs. now" (today's biggest macro question compared with past episodes, with a sourced call that later briefs grade), a trend, Industry 101, a concept, an IB concept, the week ahead, a quiz) and saves it as a folder Dana drags into NotebookLM:
 
 ```
 Career & Finance/Daily Packs/<YYYY-MM-DD Weekday>/
