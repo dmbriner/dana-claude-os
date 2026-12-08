@@ -7,7 +7,7 @@ from reportlab.lib.units import inch
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer,
-                                Table, TableStyle, KeepTogether, CondPageBreak)
+                                Table, TableStyle, KeepTogether, CondPageBreak, PageBreak)
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
@@ -34,8 +34,10 @@ S = {
  'a': ParagraphStyle('a', fontName='Arial', fontSize=10, leading=13.5, textColor=INK, spaceAfter=4),
  'li': ParagraphStyle('li', fontName='Arial', fontSize=10, leading=13.5, textColor=INK, leftIndent=14, bulletIndent=3, spaceAfter=2),
  'li2': ParagraphStyle('li2', fontName='Arial', fontSize=10, leading=13.5, textColor=INK, leftIndent=28, bulletIndent=17, spaceAfter=2),
+ 'aq': ParagraphStyle('aq', fontName='Arial-Bold', fontSize=10, leading=13, textColor=MUTED),
  'idx': ParagraphStyle('ix', fontName='Arial', fontSize=9, leading=12, textColor=INK),
 }
+LINE_GAP = 0.3*inch  # ruled answer space: one question per page, lines fill the page
 DIFF = {'Basic', 'Advanced', 'Mastery'}
 
 def inline(t):
@@ -113,14 +115,27 @@ def build(cards, n, out):
     t.setStyle(TableStyle([('LINEBELOW', (0, 0), (-1, 0), 1, GREEN), ('LINEBELOW', (0, 1), (-1, -1), 0.4, RULE),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
     st += [t, Spacer(1, 16)]
+    # Part 1: questions, each followed by ruled space to work the answer by hand.
     for i, (c, m) in enumerate(zip(cards, metas), 1):
         head = [Paragraph(f'QUESTION {i} OF {len(cards)}', S['num']), Spacer(1, 2)]
         for qp in [p for p in c['question'].split('\n') if p.strip()]:
             head.append(Paragraph(inline(qp.strip()), S['q']))
-        head += [Spacer(1, 3), meta_table(m), Paragraph('ANSWER', S['alabel'])]
+        head += [Spacer(1, 3), meta_table(m), Spacer(1, 4)]
+        used = sum(f.wrap(doc.width, doc.height)[1] for f in head) + 12 + 12  # +frame padding
+        nl = max(8, int((doc.height - used) // LINE_GAP) - 1)  # fill the rest of the page with lines
+        lines = Table([['']] * nl, colWidths=[doc.width], rowHeights=[LINE_GAP] * nl,
+                      style=[('LINEBELOW', (0, 0), (-1, -1), 0.4, RULE)])
+        st += [PageBreak(), KeepTogether(head + [lines])]
+    # Part 2: answer key at the back.
+    st += [PageBreak(), Paragraph('Answer Key', S['title']), Spacer(1, 3),
+           Paragraph(f'Problem Set {n} · answers to all {len(cards)} questions', S['sub']), Spacer(1, 12)]
+    for i, c in enumerate(cards, 1):
+        q = c['question'].replace('\n', ' ')
+        head = [Paragraph(f'ANSWER {i} OF {len(cards)}', S['num']), Spacer(1, 2),
+                Paragraph(inline(q), S['aq']), Spacer(1, 3)]
         body = answer_flow(c['answer'])
-        st += [CondPageBreak(1.6*inch), KeepTogether(head + body[:2])] + body[2:]
-        st += [Spacer(1, 8), Table([['']], colWidths=[doc.width], style=[('LINEABOVE', (0, 0), (-1, -1), 0.5, RULE)]), Spacer(1, 6)]
+        st += [CondPageBreak(1.2*inch), KeepTogether(head + body[:2])] + body[2:]
+        st += [Spacer(1, 6), Table([['']], colWidths=[doc.width], style=[('LINEABOVE', (0, 0), (-1, -1), 0.5, RULE)]), Spacer(1, 6)]
     doc.build(st)
 
 if __name__ == '__main__':

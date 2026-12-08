@@ -7,7 +7,7 @@ description: Turn IB Vine technical flashcards (ibvine.io/practice) into printab
 
 Output goes to `<career_root>/Platforms/IB Vine/Technicals/Problem Set N.pdf` (`career_root` is in `private/profile.json`). Every saved set's raw cards are archived in the hidden `Technicals/.data/setNN.json`; that archive is the no-repeat list. Numbering continues after the highest saved set. Default is 10 sets unless Dana gives a count; she said "just keep clicking", so don't stop to check in between sets.
 
-Format Dana approved (Dec 5, 2026): a contents table on page 1, then each card with the question in bold, a shaded box (topic, difficulty, reported in / collection, interview details, New), and the answer directly below. Keep brain teasers.
+Format (updated Dec 8, 2026): a contents table on page 1; then one question per page (question in bold, the shaded box with topic, difficulty, reported in / collection, interview details, New) with ruled lines filling the rest of the page so Dana can write her answer; then an **Answer Key** section at the back with every answer. Never put an answer next to its question. Keep brain teasers.
 
 ## Steps
 
