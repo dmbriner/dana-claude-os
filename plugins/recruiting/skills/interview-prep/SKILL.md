@@ -43,6 +43,11 @@ Pick by firm type. PE: LBO walkthrough, sources and uses, IRR and MOIC math, why
 ### 5. Behaviorals (2 × 25 min minimum)
 Draft from `story.md` only: tell me about yourself (90 seconds), why this field, why this strategy, why this firm (with one line from Dana's own conversations with the firm), plus STAR stories for responsibility, a pitch, teamwork or conflict, failure, and strengths and weaknesses. Mark anything missing as a prompt to fill in. Add 3 smart questions to ask at the end. Once Dana has practiced a story, save the final version in `private/story-bank.md`, so the next interview starts from it.
 
+### 6. Resume and indicator drill (always)
+- Open the exact resume Dana submitted to this firm (`Applications/<program>/`). For every line, write "what did you do in this job" questions that probe the numbers and claims and any mismatch (e.g. "introductory Python" next to "back-test strategies"). Dana must know the submitted resume inside out.
+- Drill the indicators Dana tracks (the Investors Title TAA pillars: mean reversion, sentiment, technicals, valuation, business cycle, Fed and asset-class drivers). Use one indicator group per question: indicator → today's reading (FRED via `career-tools`) → what it means → what Dana would do → what would change Dana's mind.
+- Build two 5-question booklets alongside the IB Vine sets: `Behavioral & Background Set N` and `Markets & Indicators Set N`. Write a JSON (schema in the tool's docstring) and run `python3 tools/build_qset.py <set.json> "<firm folder>/Research"`. Each set has a cover, one question per page with ruled space, the resume line or framework pillar being probed under each question, and answers only in the separate Answer Key. Leave `[fill in]` blanks rather than inventing details.
+
 ## Practice mode
 "Quiz me" or "mock interview": act as the interviewer. Ask one question at a time, wait for Dana's answer, then give one strength, one fix, and a 1-to-10 score. Mix behaviorals, technicals, and the firm's deals the way a real interview would. End with the 3 weakest answers and put them on tomorrow's plan.
 
