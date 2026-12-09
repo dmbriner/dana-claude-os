@@ -40,3 +40,12 @@ osascript -l JavaScript tools/set_icon.js <out.png> "<where>/<name>"
 To undo an icon: run `set_icon.js` with the backup PNG.
 
 Notes: JXA calls zero-argument ObjC methods without parentheses (`img.lockFocus`). Renaming a firm folder breaks paths other skills use, so update them in the repo too.
+
+## GoodNotes notebook covers
+
+Every firm folder and UNC course folder also holds a pastel notebook cover PDF (`<Firm> Notebook Cover.pdf`, `MATH383 Notebook Cover.pdf`): 6×8 in, a soft gradient in the nearest color from `Misc./FolderIconBundle/Pastels` (cream for black brands), a white folder-tab outline, the logo in a deep tint of that pastel, then the title right under the logo and a small caps subtitle. Firms with a wordmark skip the title (subtitle "Recruiting Notebook"); courses use the UNC interlock, the catalog title, and "CODE · Term".
+
+1. Export the folder's current icon big: `osascript -l JavaScript tools/get_icon_large.js "<folder>" <icon.png>` (the logo is lifted from the white knockout on the icon).
+2. `python3 tools/notebook_cover.py <icon.png> <brand hex> "<title or empty>" "<subtitle>" "<folder>/<name> Notebook Cover.pdf" [TAB TEXT]`
+
+Course titles come from the Master Course List tab of the UNC degree tracker; planned courses not in it come from catalog.unc.edu/courses/<dept>/.
