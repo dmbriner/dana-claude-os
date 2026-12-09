@@ -1,6 +1,6 @@
 """usage: split_build.py <batch.json>
 Drops questions already saved, splits the rest into sets of 10 numbered after the last saved set,
-archives each set's JSON in Technicals/.data and builds 'Problem Set N.pdf'. Fewer than 10 left over are
+archives each set's JSON in Technicals/.data and builds 'Problem Set N.pdf' + 'Problem Set N Answer Key.pdf'. Fewer than 10 left over are
 kept in .data/leftover.json and used first next time."""
 import json, subprocess, sys, re
 from pathlib import Path
@@ -22,6 +22,6 @@ for i in range(0, len(cards), 10):
     if len(chunk) < 10:
         json.dump(chunk, open(lo, 'w'), ensure_ascii=False); print('leftover', len(chunk)); break
     jf = D / f'set{n:02d}.json'; json.dump(chunk, open(jf, 'w'), ensure_ascii=False)
-    subprocess.run([sys.executable, str(Path(__file__).with_name('build_pdf.py')), str(jf), str(n), str(T / f'Problem Set {n}.pdf')], check=True)
+    subprocess.run([sys.executable, str(Path(__file__).with_name('build_booklet.py')), str(jf), str(n), str(T)], check=True)
     print('built Problem Set', n); n += 1
 print('next set', n, '| unique questions saved', len(seen))

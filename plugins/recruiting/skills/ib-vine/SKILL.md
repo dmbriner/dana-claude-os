@@ -7,7 +7,7 @@ description: Turn IB Vine technical flashcards (ibvine.io/practice) into printab
 
 Output goes to `<career_root>/Platforms/IB Vine/Technicals/Problem Set N.pdf` (`career_root` is in `private/profile.json`). Every saved set's raw cards are archived in the hidden `Technicals/.data/setNN.json`; that archive is the no-repeat list. Numbering continues after the highest saved set. Default is 10 sets unless Dana gives a count; she said "just keep clicking", so don't stop to check in between sets.
 
-Format (updated Dec 8, 2026): a contents table on page 1; then one question per page (question in bold, the shaded box with topic, difficulty, reported in / collection, interview details, New) with ruled lines filling the rest of the page so Dana can write her answer; then an **Answer Key** section at the back with every answer. Never put an answer next to its question. Keep brain teasers.
+Format (updated Dec 8, 2026, Dana's problem-set style): the MATH 383 booklet look. `Problem Set N.pdf` = serif cover page (course line, "Problem Set N", question count, difficulty mix, firms, italic note, Instructions, topic table, "Do not turn page until instructed!"), then one "Question k [Topic · Level]" per page with the running header, the source line in small italics, and ruled writing lines filling the page. Answers go ONLY in the separate `Problem Set N Answer Key.pdf`. Never put an answer next to its question. Keep brain teasers. To rebuild an old set: `python3 tools/build_booklet.py .data/setNN.json N <Technicals dir>`.
 
 ## Steps
 
@@ -24,4 +24,4 @@ Format (updated Dec 8, 2026): a contents table on page 1; then one question per 
 - Posting from the page to a local server: Chrome asks for local-network permission, which must not be approved for Dana. Don't retry it.
 - Downloading a file from the page needs Dana's OK each time; skip it.
 
-PDFs are built with reportlab (`tools/build_pdf.py`, Arial from macOS). The IB Vine folder already has its icon (black, white asterisk) and a Desktop alias.
+PDFs are built as HTML with `tools/booklet.css` and printed by headless Chrome (`tools/build_booklet.py`). `tools/build_pdf.py` is the old sans-serif ReportLab layout; only its `classify()` helper is still used. The IB Vine folder already has its icon (black, white asterisk) and a Desktop alias.
