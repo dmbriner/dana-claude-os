@@ -8,6 +8,7 @@ Career & Finance/Daily Packs/<YYYY-MM-DD Weekday>/
   01 Daily Brief - <day>.pdf       the full brief (all sections, worked examples, quiz + answers)
   01 Daily Brief.html              kept so the next run can apply the no-repeats rule
   Sources/NN <Section> - <title>.pdf   every article and page the brief cites (max 45)
+  Practice/   not for NotebookLM: Markets & Indicators Set N, the next IB Vine Problem Set (moved from Platforms/IB Vine/Technicals), and anything waiting in Daily Packs/_Up Next, each with its answer key
 ```
 
 A short email (same subject, so the quiz-reply coach still works) says the pack is ready, with the Customize prompt, today's 60 seconds, and the quiz. No recruiting, networking, or school content; job postings are covered by `posting-alerts`.
@@ -23,3 +24,5 @@ A short email (same subject, so the quiz-reply coach still works) says the pack 
 The guide example the prompt models on lives in `private/daily-pack-guide-example.html` (it names real people), and install.sh copies it into the cache because launchd jobs can't read `private/` in iCloud.
 
 Needs `python3 -m pip install --user trafilatura pypdf`. Sites that refuse automated access (Business Wire, some Cloudflare-protected news sites) are skipped; the brief still carries their numbers.
+
+**Extra practice Dana asks for** (LBO questions, a quiz, etc.): build it in the problem-set style and save it, with its answer key, to `Daily Packs/_Up Next/`. The next morning's pack moves it into that day's `Practice/`.
