@@ -21,5 +21,9 @@ TOOLS="Bash Read Write Edit Glob Grep ToolSearch
   mcp__claude-in-chrome__tabs_context_mcp mcp__claude-in-chrome__tabs_create_mcp mcp__claude-in-chrome__tabs_close_mcp
   mcp__claude-in-chrome__navigate mcp__claude-in-chrome__javascript_tool mcp__claude-in-chrome__get_page_text mcp__claude-in-chrome__computer
   mcp__claude_ai_Gmail"
-claude -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 --allowedTools $TOOLS >> "$LOG/$DAY.log" 2>&1
+# Find claude even after the VS Code extension updates (the ~/.local/bin link points at a versioned folder).
+CLAUDE="$(command -v claude 2>/dev/null)"
+[ -x "$CLAUDE" ] || CLAUDE="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)"
+[ -x "$CLAUDE" ] || { echo "$(date): claude binary not found" >&2; exit 127; }
+"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 --allowedTools $TOOLS >> "$LOG/$DAY.log" 2>&1
 echo "exit $? at $(date)" >> "$LOG/$DAY.log"

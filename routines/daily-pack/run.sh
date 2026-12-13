@@ -17,7 +17,11 @@ TOOLS="Bash Read Write Edit Glob Grep Agent WebSearch WebFetch ToolSearch
   mcp__career-tools mcp__market-tools"
 # Refresh the resale listings first so the brief can report them (section 8c). Skipped if the tool is not installed.
 [ -x "$HOME/luxury-secondaries/run_daily.sh" ] && bash "$HOME/luxury-secondaries/run_daily.sh" >> "$LOG/$DAY.log" 2>&1 || true
-claude -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 \
+# Find claude even after the VS Code extension updates (the ~/.local/bin link points at a versioned folder).
+CLAUDE="$(command -v claude 2>/dev/null)"
+[ -x "$CLAUDE" ] || CLAUDE="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)"
+[ -x "$CLAUDE" ] || { echo "$(date): claude binary not found" >&2; exit 127; }
+"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 \
   --allowedTools $TOOLS --disallowedTools "mcp__claude_ai_TinyFish__run_web_automation mcp__claude_ai_TinyFish__run_web_automation_async" \
   >> "$LOG/$DAY.log" 2>&1
 echo "exit $? at $(date)" >> "$LOG/$DAY.log"
