@@ -15,6 +15,8 @@ cd "$HOME"
 TOOLS="Bash Read Write Edit Glob Grep Agent WebSearch WebFetch ToolSearch
   mcp__claude_ai_Notion mcp__claude_ai_Gmail mcp__claude_ai_Google_Calendar mcp__claude_ai_TinyFish
   mcp__career-tools mcp__market-tools"
+# Refresh the resale listings first so the brief can report them (section 8c). Skipped if the tool is not installed.
+[ -x "$HOME/luxury-secondaries/run_daily.sh" ] && bash "$HOME/luxury-secondaries/run_daily.sh" >> "$LOG/$DAY.log" 2>&1 || true
 claude -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 \
   --allowedTools $TOOLS --disallowedTools "mcp__claude_ai_TinyFish__run_web_automation mcp__claude_ai_TinyFish__run_web_automation_async" \
   >> "$LOG/$DAY.log" 2>&1
