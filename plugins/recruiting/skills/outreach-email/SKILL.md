@@ -18,7 +18,7 @@ Follow `email-assistant` step 3b for each person:
 3. **Event coming up?** Check Career & Finance for the next 4 weeks for an event at that firm. If one is coming, wait until after it.
 
 ## 2. Times
-Use the `scheduling` skill: exactly 3 windows, the soonest available, on different days, in ET. Skip any window Dana can't realistically send in time for (e.g. tomorrow when the address isn't known yet).
+Use the `scheduling` skill: exactly 3 windows, the soonest available, on different days, in ET. Read the `exam-call-times` memory: nothing before an exam that day or within an hour after a final. Skip any window Dana can't realistically send in time for (e.g. tomorrow when the address isn't known yet).
 
 ## 3. Write it in Dana's format
 Formal and plain. **No questions anywhere in the email.** No casual phrases ("I'd love to", "quick call", "day to day", "in case it's helpful", "so much", exclamation points). No "so" as a connector. Use this template, changing only the bracketed parts:
@@ -39,7 +39,7 @@ My availability (ET) is as follows, but I am happy to work around your schedule:
 I have attached my resume for your reference as well. I look forward to hearing from you. Thank you for your time.
 
 Best,
-Dana
+[signature is added by draft.py]
 ```
 
 - The interest line names the firm: "I am very interested in private equity at KKR," not "I saw you're on the PE team."
@@ -48,26 +48,13 @@ Dana
 
 ## 4. Resume
 **The file name must never name a different firm.** The recipient sees the attachment name, so `Resume_Roark 2028.pdf` going to someone at Permira tells them the resume was made for Roark. Pick in this order:
-1. The resume from Dana's application to *that same firm*: `<career_root>/Recruitment/Firms/<Firm>/Applications/<program>/*.pdf`.
+1. The resume from Dana's application to *that same firm*: `<career_root>/Firms & Businesses/<Firm>/Applications/<program>/*.pdf`.
 2. A version tailored to *that same firm* in `<career_root>/Core Assets/Resumes/`.
 3. Otherwise, the newest general PDF with no firm in the name (e.g. `Core Assets/Resumes/Versions/Dana Briner Resume <date>.pdf`). If the only recent PDF has another firm in its name, ask Dana. Don't attach it.
 Attach the PDF, never the .docx. Before saving, check that the attachment name contains the recipient's firm or no firm at all.
 
 ## 5. Save the draft (Kenan-Flagler, Mail.app)
-Run with `osascript - "<resume path>"`, putting the body in a variable:
-
-```applescript
-tell application "Mail"
-  set msg to make new outgoing message with properties {subject:"<subject>", content:theBody, sender:"<outreach_sender>", visible:false}
-  tell msg to make new to recipient at end of to recipients with properties {address:"<email>", name:"<Full Name>"}
-  tell content of msg to make new attachment with properties {file name:(POSIX file resPath) as alias} at after last paragraph
-  delay 2
-  save msg
-  close msg saving yes
-end tell
-```
-
-Then confirm it landed: list `messages of mailbox "Drafts"` of account "Kenan-Flagler" whose subject matches, and check the attachment count is 1.
+**Always use `draft.py`, never hand-written AppleScript.** Write a JSON list of `{"to","name","subject","body","attach"}` to the scratchpad and run `python3 draft.py <file>` (next to this file). End `body` with the sign-off line only ("Best,"). The script adds Dana's exact Kenan-Flagler signature from `private/signature-kf.json`, with its fonts, and reports `OK` only if the signature and resume are in the saved draft. Never type, edit, shorten, or remove the signature. Use it for thank-yous and replies from that account too (leave out `attach` when there is no resume).
 
 ## 6. Afterward
 - Create `CC: <Full Name>` holds on the Reference calendar for the 3 windows (free/transparent, no reminders, `notificationLevel: NONE`).

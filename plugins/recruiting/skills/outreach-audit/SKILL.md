@@ -41,7 +41,7 @@ When Dana asks for a big batch (e.g. "30 people"), split it into waves of about 
 ## 4. Rebuild their drafts
 - Fresh times from the `scheduling` skill: 3 windows on different days, the soonest available after today, in ET (recipient's zone if different). Check booked meetings that only live in email, like interviews confirmed in a thread ("Let's do 10:30am").
 - Rewrite in the `outreach-email` template (old drafts often use "would love to" or questions, so fix them). Newest general resume PDF with no firm in the file name.
-- Save new Kenan-Flagler drafts and verify each landed with 1 attachment.
+- Save new Kenan-Flagler drafts with the `outreach-email` skill's `draft.py` (it protects Dana's signature) and verify each landed with 1 attachment.
 - Deleting old drafts is blocked, so list the superseded ones in the email for Dana to trash.
 - Add `CC: <names>` holds on Reference (free, no reminders, `notificationLevel: NONE`). Move any hold whose time changed.
 
