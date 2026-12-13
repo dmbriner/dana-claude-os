@@ -2,6 +2,7 @@
 # Daily TheRealReal check in Dana's logged-in Chrome (Claude in Chrome), run headless on the cached prompt (see install.sh).
 # launchd runs this at 5:30 AM; run by hand any time (add --force to re-run after a completed run today).
 set -uo pipefail
+export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"   # launchd and `!` shells may not include ~/.local/bin (where claude lives)
 CACHE="$HOME/Library/Application Support/dana-trr-check"
 LOG="$HOME/Library/Logs/trr-check"; mkdir -p "$LOG" "$CACHE"
 DAY="$(TZ=America/New_York date +%F)"
