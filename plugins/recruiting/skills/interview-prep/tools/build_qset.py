@@ -2,7 +2,8 @@
 usage: build_qset.py <set.json> <out_dir>
 set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead": "...", "date": "December 2026",
            "note": "...", "instructions": ["..."],
-           "questions": [{"q": "...", "tag": "Resume · ITC", "hint": "optional", "answer": "markdown-ish", "lines": 22}]}
+           "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "answer": "markdown-ish", "lines": 22}],
+           "key_intro": {"title": "...", "body": "markdown-ish"}  (optional primer at the start of the answer key)}
 Writes '<name>.pdf' (cover + one question per page, ruled writing space) and '<name> Answer Key.pdf'."""
 import json, sys, html, subprocess, tempfile, shutil, importlib.util
 from pathlib import Path
@@ -49,6 +50,9 @@ B = [cover]
 K = ['<div class="key">', f'<h1 style="font-size:17pt;font-weight:normal;text-align:center;margin:0 0 4pt">{fmt(S["course"])}</h1>',
      f'<h2 style="font-size:15pt;text-align:center;margin:0 0 18pt">{fmt(S["title"])}: Answer Key</h2>',
      f'<p class="note">{fmt(S.get("key_note", "Model answers. Say them in your own words, not word for word."))}</p>']
+if S.get('key_intro'):  # optional primer page(s) before the answers: {"title": "...", "body": "markdown-ish"}
+    K.append(f'<div class="q"><h3>{fmt(S["key_intro"]["title"])}</h3><div class="sol">{paras(S["key_intro"]["body"])}</div></div>'
+             '<div class="pb"></div>')
 for i, q in enumerate(Q, 1):
     nl = q.get('lines', max(12, 22 - len(q['q']) // 85 - len(q.get('hint', '')) // 110))
     B.append(f'<div class="q full page">{run}<h3>Question {i} <span>[{fmt(q["tag"])}]</span></h3><p>{fmt(q["q"])}</p>'

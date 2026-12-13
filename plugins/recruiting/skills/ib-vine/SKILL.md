@@ -25,3 +25,13 @@ Format (updated Dec 8, 2026, Dana's problem-set style): the MATH 383 booklet loo
 - Downloading a file from the page needs Dana's OK each time; skip it.
 
 PDFs are built as HTML with `tools/booklet.css` and printed by headless Chrome (`tools/build_booklet.py`). `tools/build_pdf.py` is the old sans-serif ReportLab layout; only its `classify()` helper is still used. The IB Vine folder already has its icon (black, white asterisk) and a Desktop alias.
+
+## Behaviorals (`/ib-vine behavioral [count]`)
+
+Same site, **Behaviorals** tab (382 questions; Dana's account has it unlocked). Output: `<career_root>/Platforms/IB Vine/Behaviorals/IB Vine Behavioral Set N.pdf` + Answer Key, 5 questions per set, built with `interview-prep/tools/build_qset.py` (full page of lines per question, source line = firm/round reported). The answer key is IB Vine's "Sample / More Guidance" bullets. No-repeat archive: `Behaviorals/.data/setNN.json`. The Daily Pack moves one behavioral set per day (Dec 13 pack = Set 1).
+
+1. Open the Behaviorals tab, flip "Sorted" to **Randomized**.
+2. Seed `tools/collector_behavioral.js` with `python3 tools/seen.py --behavioral` (replace `__SEEN__`), run it in `javascript_tool`, then `__ibvTools.start(50)` and `await __ibvTools.wait()` until done.
+3. Read the dump with `get_page_text`, save it to a scratchpad JSON, and drop cards aimed at associates, laterals or career-switchers (managing analysts, "overqualified", subordinates, mission-focused career). Dana is a sophomore recruiting for summer analyst roles.
+4. `python3 tools/build_behavioral.py <batch.json>` (shuffles, skips repeats, keeps under-5 leftovers for next time).
+
