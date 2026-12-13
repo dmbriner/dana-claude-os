@@ -25,5 +25,5 @@ TOOLS="Bash Read Write Edit Glob Grep ToolSearch
 CLAUDE="$(command -v claude 2>/dev/null)"
 [ -x "$CLAUDE" ] || CLAUDE="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)"
 [ -x "$CLAUDE" ] || { echo "$(date): claude binary not found" >&2; exit 127; }
-"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 --allowedTools $TOOLS >> "$LOG/$DAY.log" 2>&1
+"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --chrome --model claude-sonnet-5-5 --allowedTools $TOOLS >> "$LOG/$DAY.log" 2>&1
 echo "exit $? at $(date)" >> "$LOG/$DAY.log"
