@@ -48,6 +48,9 @@ Draft from `story.md` only: tell me about yourself (90 seconds), why this field,
 - Drill the indicators Dana tracks (the Investors Title TAA pillars: mean reversion, sentiment, technicals, valuation, business cycle, Fed and asset-class drivers). Use one indicator group per question: indicator → today's reading (FRED via `career-tools`) → what it means → what Dana would do → what would change Dana's mind.
 - Build two 5-question booklets alongside the IB Vine sets: `Behavioral & Background Set N` and `Markets & Indicators Set N`. Write a JSON (schema in the tool's docstring) and run `python3 tools/build_qset.py <set.json> "<firm folder>/Research"`. Each set has a cover, one question per page with ruled space, the resume line or framework pillar being probed under each question, and answers only in the separate Answer Key. Leave `[fill in]` blanks rather than inventing details.
 
+## Question Bank
+After building any new set, rerun `python3 tools/build_question_bank.py`. It rescans every set (IB Vine `.data`, any build_qset JSON, PDF-only booklets) into `Career & Finance/Recruitment/Question Bank/` (`question_bank.db`, `Question Bank.xlsx`, `question_bank.csv`). Use it to avoid repeating questions and to pull missed ones; the `scores` table survives rebuilds.
+
 ## Practice mode
 "Quiz me" or "mock interview": act as the interviewer. Ask one question at a time, wait for Dana's answer, then give one strength, one fix, and a 1-to-10 score. Mix behaviorals, technicals, and the firm's deals the way a real interview would. End with the 3 weakest answers and put them on tomorrow's plan.
 
