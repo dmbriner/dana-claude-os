@@ -2,7 +2,7 @@
 usage: build_qset.py <set.json> <out_dir>
 set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead": "...", "date": "December 2026",
            "note": "...", "instructions": ["..."],
-           "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "answer": "markdown-ish", "lines": 22}],
+           "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "answer": "markdown-ish", "lines": 22, "key_only": false}],
            "key_intro": {"title": "...", "body": "markdown-ish"}  (optional primer at the start of the answer key)}
 Writes '<name>.pdf' (cover + one question per page, ruled writing space) and '<name> Answer Key.pdf'."""
 import json, sys, html, subprocess, tempfile, shutil, importlib.util
@@ -37,7 +37,9 @@ def doc(title, body):
     return (f'<!doctype html><html><head><meta charset="utf-8"><title>{html.escape(title)}</title>'
             f'<style>{CSS}\nbody{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>{body}</body></html>')
 
-S = json.load(open(sys.argv[1])); out = Path(sys.argv[2]); Q = S['questions']
+S = json.load(open(sys.argv[1])); out = Path(sys.argv[2])
+KO = [q for q in S['questions'] if q.get('key_only')]  # e.g. source lists: answer key only, no question page
+Q = [q for q in S['questions'] if not q.get('key_only')]
 run = f'<div class="runhead"><span>{fmt(S["runhead"])}</span><span>{fmt(S.get("date", ""))}</span></div>'
 toc = ''.join(f'<tr><td>{i}</td><td>{fmt(q["tag"])}</td><td>{fmt(q.get("level", ""))}</td></tr>' for i, q in enumerate(Q, 1))
 cover = (f'<div class="cover"><h1>{fmt(S["course"])}</h1><h2>{fmt(S["title"])}</h2><div class="meta">'
@@ -60,6 +62,8 @@ for i, q in enumerate(Q, 1):
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
     K.append(f'<div class="q"><h3>Question {i} <span>[{fmt(q["tag"])}]</span></h3><p class="src">{fmt(q["q"])}</p>'
              f'<div class="sol">{paras(q["answer"])}</div></div>')
+for q in KO:
+    K.append(f'<div class="q"><h3>{fmt(q["tag"])}</h3><div class="sol">{paras(q["answer"])}</div></div>')
 K.append('</div>')
 tmp = Path(tempfile.mkdtemp())
 for name, body in [(S['name'], ''.join(B)), (S['name'] + ' Answer Key', ''.join(K))]:
