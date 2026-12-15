@@ -2,7 +2,8 @@
 usage: build_qset.py <set.json> <out_dir> [--theme <name>]
 ONE PDF per set: cover, questions with ruled writing space, then the Answer Key at the back.
 Every answer shows a short "Concise answer" box (q["concise"]) and the full "Comprehensive answer" (q["answer"]).
-Themes (themes/themes.json, or "theme" in the set JSON) add a firm logo and color, e.g. --theme uvimco.
+Themes (themes/themes.json, or "theme" in the set JSON) set the logo and colors: uvimco (firm sets), ibvine (IB Vine),
+daily (Daily Pack drills); no theme = "house" (same look, no logo). A missing "concise" is auto-built from the answer.
 set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead": "...", "date": "December 2026",
            "note": "...", "instructions": ["..."],
            "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "why": "optional (what they test)",
@@ -32,6 +33,7 @@ def paras(t):
             if not open_: out.append('<ul>'); open_ = True
             num = re.match(r'^\s*(\d+[.)])', line)
             sub = ' style="margin-left:18pt;list-style-type:circle"' if re.match(r'^\s{2,}', line) else ''
+            if num: sub = ' class="nl"'  # numbered: show the number only, no bullet
             out.append(f'<li{sub}>{(num.group(1) + " ") if num else ""}{fmt(m.group(1))}</li>')
         else:
             if open_: out.append('</ul>'); open_ = False
@@ -48,11 +50,10 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 S = json.load(open(args[0])); out = Path(args[1])
 theme_name = sys.argv[sys.argv.index('--theme') + 1] if '--theme' in sys.argv else S.get('theme')
 if theme_name in args: args.remove(theme_name)
-TH = None
-if theme_name:
-    TD = Path(__file__).resolve().parent / 'themes'
-    TH = json.loads((TD / 'themes.json').read_text())[theme_name]
-    TH['logo_uri'] = (TD / TH['logo']).as_uri()
+theme_name = theme_name or 'house'  # every set gets the themed look; 'house' = Daily palette without a logo
+TD = Path(__file__).resolve().parent / 'themes'
+TH = json.loads((TD / 'themes.json').read_text())[theme_name]
+TH['logo_uri'] = (TD / TH['logo']).as_uri() if TH.get('logo') else None
 
 S.setdefault('course', S.get('name', ''))
 S.setdefault('title', S.get('name', ''))
@@ -61,12 +62,35 @@ S.setdefault('note', '')
 S.setdefault('instructions', ['Answer on the lines, out loud first, then on paper.', 'The answer key is at the back: concise answer first, then the comprehensive one.'])
 KO = [q for q in S['questions'] if q.get('key_only')]  # e.g. source lists: answer key only, no question page
 Q = [q for q in S['questions'] if not q.get('key_only')]
+BUL = r'^\s*(?:[-•*]|\d+[.)])\s+'
+def auto_concise(t):
+    """Safety net when a question has no written 'concise': built only from the answer's own words.
+    Heading + bullets -> 'Heading: lead 1; lead 2; ...'; prose -> its first two sentences."""
+    lines = [l.rstrip() for l in t.replace('\r', '').split('\n') if l.strip()]
+    if not lines: return ''
+    top = [l for l in lines if re.match(r'^(?:[-•*]|\d+[.)])\s+', l)]  # top-level bullets only
+    head = lines[0].strip() if not re.match(BUL, lines[0]) else ''
+    if len(top) >= 2 and len(head) < 140:
+        leads = []
+        for b in top[:6]:
+            b = re.sub(BUL, '', b).strip()
+            m = re.match(r'^\**([^:*]{2,70}?)\**\s*[:–—]\s', b)
+            x = m.group(1) if m else re.split(r'(?<=[.!?])\s', b)[0]
+            leads.append(x if len(x) <= 110 else x[:107].rsplit(' ', 1)[0] + '…')
+        out = '; '.join(l.rstrip('.;') for l in leads) + ('; …' if len(top) > 6 else '.')
+        return (head.rstrip(':.') + ': ' + out) if head else out
+    prose = ' '.join(re.sub(BUL, '', l).strip() for l in lines[:4])
+    sent = re.split(r'(?<=[.!?])\s+', prose)
+    out = ' '.join(sent[:2])
+    return out if len(out) <= 360 else out[:357].rsplit(' ', 1)[0] + '…'
 missing = [i for i, q in enumerate(Q, 1) if not q.get('concise')]
+for q in Q:
+    if not q.get('concise'): q['concise'] = auto_concise(q.get('answer', ''))
 if missing:
-    print(f'WARN {S["name"]}: no "concise" answer for questions {missing}', file=sys.stderr)
+    print(f'note {S["name"]}: concise answers auto-built from the answer for questions {missing}', file=sys.stderr)
 
-logo = f'<img class="logo" src="{TH["logo_uri"]}" alt="">' if TH else ''
-mini = f'<img class="minilogo" src="{TH["logo_uri"]}" alt="">' if TH else ''
+logo = f'<img class="logo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
+mini = f'<img class="minilogo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
 run = (f'<div class="runhead"><span>{mini}{fmt(S["runhead"])}</span><span>{fmt(S.get("date", ""))}</span></div>')
 rows = [f'<tr><td>{i}</td><td>{fmt(q.get("tag", ""))}</td><td>{fmt(q.get("level", ""))}</td></tr>' for i, q in enumerate(Q, 1)]
 HEAD = '<tr><th>#</th><th>Topic</th><th>Level</th></tr>'
@@ -141,6 +165,7 @@ K.append('</div>')
 
 BASE_EXTRA = """
 body{margin:0}
+li.nl{list-style:none;margin-left:-12pt}
 .mk{font-size:1px;color:transparent;position:absolute}
 .contents{break-before:page;break-after:page}.contents h2{font-size:18pt;margin:0 0 10pt}
 table.ctoc{width:100%;border-collapse:collapse;font-size:9.5pt}table.ctoc td{padding:2pt 4pt;vertical-align:top;border-bottom:.4pt solid #ddd}
@@ -170,7 +195,7 @@ body{{color:{t['ink']}}}
 .runhead{{border-bottom:1.2pt solid {t['accent']};color:{t['ink']}}}
 .q h3{{color:{t['accent']}}}.q h3 span{{color:{t['ink']}}}
 .work .ln{{border-bottom:.6pt solid {t['rule']}}}
-.hint{{color:#7a4a1c}}
+.hint{{color:{t.get('hint', '#7a4a1c')}}}
 .keycover{{page:bleed;background:{t['tint']};margin:0;padding:2.6in 0.9in 0;height:10.95in;overflow:hidden;box-sizing:border-box;border-top:12pt solid {t['accent']};break-after:page}}
 .keycover h2{{color:{t['accent']}}}
 .tag{{border-color:{t['accent']}}}.tag.c{{background:{t['tint2']}}}
@@ -179,7 +204,7 @@ body{{color:{t['ink']}}}
 .src{{color:#5a6278}}
 .contents h2{{color:{t['accent']}}}table.ctoc tr.sec td{{color:{t['accent']};border-bottom-color:{t['accent']}}}table.ctoc td.n{{color:{t['accent']}}}
 """
-css_extra = BASE_EXTRA + (theme_css(TH) if TH else '')
+css_extra = BASE_EXTRA + theme_css(TH)
 import fitz  # PyMuPDF (pip install --user pymupdf)
 def render(html_text, pdf_path):
     tmp = Path(tempfile.mkdtemp()); hp = tmp / 'set.html'; hp.write_text(html_text)

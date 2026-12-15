@@ -6,6 +6,37 @@
     "tint": "#FDF1E6",
     "tint2": "#FBE3CC",
     "rule": "#F1C9A5",
-    "source": "Logo: uvimco.org site header (white text recolored to UVA navy for light pages)"
+    "source": "Logo: uvimco.org site header (white text recolored to UVA navy for light pages)",
+    "hint": "#7a4a1c"
+  },
+  "ibvine": {
+    "logo": "ibvine-logo.svg",
+    "accent": "#3A7D5C",
+    "ink": "#141518",
+    "tint": "#EFF6F1",
+    "tint2": "#D9ECDF",
+    "rule": "#BCD9C6",
+    "hint": "#4d6b5a",
+    "source": "Logo: ibvine.io favicon (white asterisk on black tile) + wordmark, redrawn as SVG; sage accent (IB Vine's own palette is monochrome)"
+  },
+  "daily": {
+    "logo": "daily-logo.svg",
+    "accent": "#2F6DB5",
+    "ink": "#1B2A41",
+    "tint": "#EAF3FB",
+    "tint2": "#D3E6F6",
+    "rule": "#B7D4EE",
+    "hint": "#3d5a80",
+    "source": "Daily Pack drills: blue of the Markets notebook cover + trending-up mark"
+  },
+  "house": {
+    "logo": null,
+    "accent": "#2F6DB5",
+    "ink": "#1B2A41",
+    "tint": "#EAF3FB",
+    "tint2": "#D3E6F6",
+    "rule": "#B7D4EE",
+    "hint": "#3d5a80",
+    "source": "Default when a set names no theme: Daily palette, no logo"
   }
 }
