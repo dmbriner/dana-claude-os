@@ -80,26 +80,59 @@ cover = (f'<div class="cover">{logo}<h1>{fmt(S["course"])}</h1><h2>{fmt(S["title
          f'<p>Number of Questions: {len(Q)}</p>' + ''.join(f'<p>{fmt(m)}</p>' for m in S.get('meta', [])) + '</div>'
          + (f'<p class="note">{fmt(S["note"])}</p>' if S['note'] else '') + '<p><b>Instructions:</b></p><ul>'
          + ''.join(f'<li>{fmt(x)}</li>' for x in S['instructions']) + '</ul>'
-         + TOC +
-         '<p class="donot">Do not turn page until instructed!</p></div>')
-B = [cover]
+         + '<p class="donot">Do not turn page until instructed!</p></div>')
+def sec_of(q):
+    return q.get('section') or (q.get('tag', '').split(' · ')[0] if q.get('tag') else '')
+def contents(pages):
+    pg = lambda k: str(pages.get(k, '')) if pages is not None else '000'
+    rows, last = [], None
+    for i, q in enumerate(Q, 1):
+        if q.get('kind') == 'follow-up': continue
+        sc = sec_of(q)
+        if sc != last:
+            rows.append(f'<tr class="sec"><td colspan="2">{fmt(sc)}</td><td></td></tr>'); last = sc
+        nfu = 0
+        for x in Q[i:]:
+            if x.get('kind') != 'follow-up': break
+            nfu += 1
+        txt = q['q'] if len(q['q']) <= 95 else q['q'][:92].rsplit(' ', 1)[0] + '…'
+        fuc = f' <span class="fuc">+{nfu} follow-ups</span>' if nfu else ''
+        rows.append(f'<tr><td class="n">Q{i}</td><td>{fmt(txt)}{fuc}</td><td class="p">{pg("q"+str(i))}</td></tr>')
+    rows.append(f'<tr class="sec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
+    return f'<div class="contents"><h2>Contents</h2><table class="ctoc">{"".join(rows)}</table></div>'
+B = [cover, '@@CONTENTS@@']
+main_no = {}  # question index in Q -> printed number of its main question
 for i, q in enumerate(Q, 1):
+    fu = q.get('kind') == 'follow-up'
+    if not fu: main_no[i] = i
     hint = q.get('hint') or (f'What they are testing: {q["why"]}' if q.get('why') else '')
+    if fu:  # follow-ups flow under their main question with a smaller writing block
+        par = q.get('parent_no')
+        nl = q.get('lines', 6)
+        B.append(f'<div class="q fu"><h3>↳ Follow-up {i}{(" to Q" + str(par)) if par else ""} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
+                 + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
+                 + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
+        continue
     nl = q.get('lines', max(12, 22 - len(q['q']) // 85 - len(hint) // 110 - (2 if hint else 0)))
-    B.append(f'<div class="q full page">{run}<h3>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
+    import math  # never let the writing lines spill onto a blank page: cap to what fits under the text
+    nl = min(nl, int(23.5 - 0.75 * (math.ceil(len(q['q']) / 88) + (math.ceil(len(hint) / 105) if hint else 0)) - 1.5))
+    if any(x.get('kind') == 'follow-up' for x in Q[i:i+1]): nl = q.get('lines', 10)
+    B.append(f'<div class="q full page">{run}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
              + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
 
 # answer key at the back
 K = ['<div class="key">',
-     f'<div class="keycover">{logo}<p class="kicker">{fmt(S["course"])}</p><h2>Answer Key</h2><p class="kt">{fmt(S["title"])}</p>'
+     f'<div class="keycover"><span class="mk">[[key]]</span>{logo}<p class="kicker">{fmt(S["course"])}</p><h2>Answer Key</h2><p class="kt">{fmt(S["title"])}</p>'
      f'<p class="note">{fmt(S.get("key_note", "Model answers. Say them in your own words, not word for word."))}</p>'
      '<p class="legend"><span class="tag c">Concise</span> what to say in 20 seconds &nbsp;·&nbsp; '
      '<span class="tag f">Comprehensive</span> the full answer and the reasoning behind it</p></div>']
 if S.get('key_intro'):
     K.append(f'<div class="q"><h3>{fmt(S["key_intro"]["title"])}</h3><div class="sol">{paras(S["key_intro"]["body"])}</div></div>')
 for i, q in enumerate(Q, 1):
-    K.append(f'<div class="q akey">{run}<h3>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
+    fu = q.get('kind') == 'follow-up'
+    head = (f'↳ Follow-up {i}' + (f' to Q{q["parent_no"]}' if q.get('parent_no') else '')) if fu else f'Question {i}'
+    K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if fu else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
              + (f'<div class="concise"><p class="lbl">Concise answer</p>{paras(q["concise"])}</div>' if q.get('concise') else '')
              + f'<div class="comp"><p class="lbl">Comprehensive answer</p><div class="sol">{paras(q["answer"])}</div></div></div>')
 for q in KO:
@@ -108,11 +141,18 @@ K.append('</div>')
 
 BASE_EXTRA = """
 body{margin:0}
+.mk{font-size:1px;color:transparent;position:absolute}
+.contents{break-before:page;break-after:page}.contents h2{font-size:18pt;margin:0 0 10pt}
+table.ctoc{width:100%;border-collapse:collapse;font-size:9.5pt}table.ctoc td{padding:2pt 4pt;vertical-align:top;border-bottom:.4pt solid #ddd}
+table.ctoc td.n{width:34pt;white-space:nowrap}table.ctoc td.p{width:30pt;text-align:right;font-variant-numeric:tabular-nums}
+table.ctoc td{text-align:left}table.ctoc tr.sec td{font-weight:bold;font-size:10.5pt;padding-top:9pt;border-bottom:.8pt solid #000}.fuc{font-size:8pt;color:#777}
 .keycover{break-before:page;text-align:center;padding-top:2.2in}
 .keycover h2{font-size:26pt;margin:6pt 0 4pt}.keycover .kicker{font-size:11pt;letter-spacing:2pt;text-transform:uppercase;margin:0}
 .keycover .kt{font-size:13pt;margin:0 0 18pt}.legend{font-size:10pt;margin-top:24pt}
 .tag{display:inline-block;padding:1pt 6pt;border-radius:3pt;font-size:8.5pt;letter-spacing:.6pt;text-transform:uppercase;border:.6pt solid #000}
 .key .q.akey{break-before:page;margin:0}
+.q.fu{margin:14pt 0 0;break-inside:avoid}.q.fu h3{font-size:11pt}.q.fu .work .ln{height:22pt}
+.key .q.akfu{margin:14pt 0 0;padding-top:8pt;border-top:.5pt dashed #bbb}
 .concise{border:.8pt solid #000;border-left:3pt solid #000;padding:5pt 9pt;margin:8pt 0 10pt;background:#f4f4f4;break-inside:avoid}
 .lbl{font-size:8.5pt;letter-spacing:1.2pt;text-transform:uppercase;font-weight:bold;margin:0 0 3pt!important}
 .comp .lbl{margin-top:4pt!important}
@@ -137,15 +177,36 @@ body{{color:{t['ink']}}}
 .concise{{background:{t['tint']};border:.8pt solid {t['rule']};border-left:3.5pt solid {t['accent']}}}
 .lbl{{color:{t['accent']}}}
 .src{{color:#5a6278}}
+.contents h2{{color:{t['accent']}}}table.ctoc tr.sec td{{color:{t['accent']};border-bottom-color:{t['accent']}}}table.ctoc td.n{{color:{t['accent']}}}
 """
 css_extra = BASE_EXTRA + (theme_css(TH) if TH else '')
-tmp = Path(tempfile.mkdtemp())
-name = S['name']
-hp = tmp / 'set.html'; hp.write_text(doc(name, ''.join(B) + ''.join(K)).replace('</style>', css_extra + '</style>', 1))
-prof = tempfile.mkdtemp()
-subprocess.run([CHROME, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--no-pdf-header-footer', '--allow-file-access-from-files',
-                f'--print-to-pdf={out / (name + ".pdf")}', hp.as_uri()], stderr=subprocess.DEVNULL,
-               stdout=subprocess.DEVNULL, timeout=180, check=True)
-shutil.rmtree(prof, ignore_errors=True)
-shutil.rmtree(tmp, ignore_errors=True)
-print('built', name, '(answer key at the back)')
+import fitz  # PyMuPDF (pip install --user pymupdf)
+def render(html_text, pdf_path):
+    tmp = Path(tempfile.mkdtemp()); hp = tmp / 'set.html'; hp.write_text(html_text)
+    prof = tempfile.mkdtemp()
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--no-pdf-header-footer', '--allow-file-access-from-files',
+                    f'--print-to-pdf={pdf_path}', hp.as_uri()], stderr=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, timeout=300, check=True)
+    shutil.rmtree(prof, ignore_errors=True); shutil.rmtree(tmp, ignore_errors=True)
+name = S['name']; pdf = out / (name + '.pdf')
+page_html = lambda pages: doc(name, ''.join(B).replace('@@CONTENTS@@', contents(pages)) + ''.join(K)).replace('</style>', css_extra + '</style>', 1)
+render(page_html(None), pdf)
+d = fitz.open(pdf); pages = {}
+for pno in range(len(d)):
+    for m in re.findall(r'\[\[(q\d+|k\d+|key)\]\]', d[pno].get_text()):
+        pages.setdefault(m, pno + 1)
+d.close()
+render(page_html(pages), pdf)
+d = fitz.open(pdf); toc = [[1, 'Cover', 1], [1, 'Contents', 2]]; last = None
+for i, q in enumerate(Q, 1):
+    if q.get('kind') == 'follow-up' or ('q' + str(i)) not in pages: continue
+    sc = sec_of(q)
+    if sc != last: toc.append([1, sc or 'Questions', pages['q' + str(i)]]); last = sc
+    toc.append([2, f'Q{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['q' + str(i)]])
+if 'key' in pages:
+    toc.append([1, 'Answer Key', pages['key']])
+    for i, q in enumerate(Q, 1):
+        if q.get('kind') != 'follow-up' and ('k' + str(i)) in pages: toc.append([2, f'A{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['k' + str(i)]])
+d.set_toc(toc); d.saveIncr() if False else None
+tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
+print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back)')
