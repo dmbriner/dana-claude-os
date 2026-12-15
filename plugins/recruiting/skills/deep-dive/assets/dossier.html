@@ -56,6 +56,14 @@ section{display:grid;gap:20px;scroll-margin-top:64px;min-width:0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:18px;display:grid;gap:12px;align-content:start;min-width:0}
 ul.clean{margin:0;padding-left:18px;display:grid;gap:6px}
+.stages{list-style:none;margin:0;padding:0;display:grid;gap:14px;border-left:2px solid var(--rule);padding-left:16px}
+.stage{position:relative}
+.stage::before{content:'';position:absolute;left:-23px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--bg,#fff);border:2px solid var(--rule)}
+.stage.done::before{background:var(--rule)}
+.stage.next::before{background:var(--accent);border-color:var(--accent)}
+.stage .sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.stage .sh h3{margin:0}
+.pill.conf{font-size:11px;letter-spacing:.5px}
 ol.tldr{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:t}
 ol.tldr li{counter-increment:t;display:grid;grid-template-columns:32px 1fr;gap:8px;font-size:17px}
 ol.tldr li::before{content:counter(t,decimal-leading-zero);font:500 14px/1.7 var(--mono);color:var(--accent)}
@@ -212,6 +220,14 @@ document.getElementById('cover').innerHTML = `
 
 let out='';
 out += sec('tldr','Read this first','TL;DR', has(D.tldr)?`<ol class="tldr">${D.tldr.map(x=>`<li><span>${fmt(x)}</span></li>`).join('')}</ol>`:'');
+
+// stages (optional): the interview process, one card per stage, with what to expect and what to prepare
+if(has(D.stages)) out += sec('stages','The process','Every stage, what to expect, what to prepare', `<ol class="stages">${D.stages.map((st,i)=>`<li class="stage ${esc(st.status||'')}">
+  <div class="sh"><span class="mono muted">${String(i+1).padStart(2,'0')}</span><h3>${fmt(st.name)}</h3>${st.status?`<span class="pill ${st.status==='next'?'acc':''}">${esc(st.status==='done'?'Done':st.status==='next'?'Up next':'Ahead')}</span>`:''}${st.date?`<span class="mono muted">${esc(st.date)}</span>`:''}${st.confidence?`<span class="pill conf">${esc(st.confidence)}</span>`:''}</div>
+  ${st.what_happens?`<p>${fmt(st.what_happens)}${cite(st.src)}</p>`:''}
+  ${(st.who||st.format||st.length)?`<p class="muted">${[st.who&&('<b>Who:</b> '+fmt(st.who)),st.format&&('<b>Format:</b> '+fmt(st.format)),st.length&&('<b>Length:</b> '+fmt(st.length))].filter(Boolean).join(' · ')}</p>`:''}
+  <div class="grid2">${has(st.expect)?panel('What to expect', list(st.expect)):''}${has(st.prepare)?panel('What to prepare', list(st.prepare)):''}</div>
+</li>`).join('')}</ol>`, 'Process');
 
 // people
 const people = D.people || (D.person ? [D.person] : []);

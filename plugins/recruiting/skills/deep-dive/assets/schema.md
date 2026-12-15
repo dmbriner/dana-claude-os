@@ -113,3 +113,6 @@ Every video question renders as a toggle with the answer inside.
 
 ## Playbook (optional section)
 `"playbook": [{"title": "Tell me about yourself (75 sec)", "text": "spoken answer", "items": ["bullets"]}]`. Each entry renders as a toggle; the first starts open. Use it for the call plan, practice plan, and prepared answers.
+
+## Stages (optional section): the interview process
+`"stages": [{"name": "Round 2", "status": "done | next | ahead", "date": "Wed Dec 16, 1 PM ET", "confidence": "OFFICIAL | REPORTED | PEER | INFERENCE", "what_happens": "text [n]", "who": "", "format": "", "length": "", "expect": ["bullets"], "prepare": ["bullets"], "src": [1]}]`. Renders right after the TL;DR as a vertical timeline, one card per stage, with "What to expect" and "What to prepare" panels. Use it whenever Dana asks what a firm's interview process looks like.
