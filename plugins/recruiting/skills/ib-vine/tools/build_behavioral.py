@@ -42,7 +42,7 @@ while len(fresh) >= PER:
          "instructions": ["Give yourself 2 minutes per question, spoken, before writing anything.",
                           "Use a real story from your resume (Investors Title, Ralph Lauren, Viatris, Alpha Phi, resale business). Never make one up.",
                           "STAR for story questions: Situation, Task, Action, Result, plus what you learned.",
-                          "Check the separate Answer Key for IB Vine's guidance only after you finish."],
+                          "Check the Answer Key at the back for IB Vine's guidance only after you finish."],
          "questions": [{"q": c['question'], "tag": topic(c), "hint": source(c), "answer": c['answer'], "lines": 22} for c in batch]}
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as t: json.dump(S, t)
     subprocess.run([sys.executable, str(QSET), t.name, str(BEH)], check=True)

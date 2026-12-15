@@ -1,0 +1,11 @@
+{
+  "uvimco": {
+    "logo": "uvimco-logo.png",
+    "accent": "#E57200",
+    "ink": "#232D4B",
+    "tint": "#FDF1E6",
+    "tint2": "#FBE3CC",
+    "rule": "#F1C9A5",
+    "source": "Logo: uvimco.org site header (white text recolored to UVA navy for light pages)"
+  }
+}
