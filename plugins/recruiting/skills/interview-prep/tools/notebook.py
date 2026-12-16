@@ -74,13 +74,25 @@ COVER_CSS = """
 """
 
 
-def _fit(page_w, lines, h, maxfs=7.0, minfs=5.0):
-    """Font size so every line fits along the tab's height (text runs vertically)."""
+def _layout(lines, h, w, maxfs=7.0, minfs=4.8):
+    """Fit a label inside a tab: text runs along the tab's height h; lines stack across its width w.
+    Tries one line per item first, then wraps the longest item; shrinks the font; truncates with '..' only as a last resort."""
+    def fits(ls, fs): return (max(fitz.get_text_length(l, 'helv', fs) for l in ls) <= h - 6) and (len(ls) * fs * 1.22 <= w - 2)
+    cands = [lines]
+    if len(lines) >= 1:
+        flat = [lines[0]] + [' '.join(lines[1:])] if len(lines) > 1 else lines
+        cands = [flat, lines] + [[lines[0]] + wrap(' '.join(lines[1:]), k, 9) for k in (2, 3)] if len(lines) > 1 else [lines, wrap(lines[0], 2, 9), wrap(lines[0], 3, 8)]
     fs = maxfs
-    while fs > minfs and max(fitz.get_text_length(l, 'helv', fs) for l in lines) > h - 6: fs -= .25
+    while fs >= minfs:
+        for c in cands:
+            c = [x for x in c if x]
+            if fits(c, fs): return fs, c
+        fs -= .2
+    fs = minfs; c = [x for x in cands[0] if x]
+    while len(c) * fs * 1.22 > w - 2 and len(c) > 1: c = c[:-1]
     out = []
-    for l in lines:
-        while fitz.get_text_length(l, 'helv', fs) > h - 6 and len(l) > 2: l = l[:-2].rstrip() + '…'
+    for l in c:
+        while fitz.get_text_length(l, 'helv', fs) > h - 6 and len(l) > 3: l = l[:-3].rstrip() + '..'
         out.append(l)
     return fs, out
 
@@ -108,17 +120,21 @@ def add_tabs(doc, TH, tabs, first_page=1):
             r = fitz.Rect(x0, y0, W + 8, y0 + th)
             if on: pg.draw_rect(r + (-1.5, 1.5, -1.5, 1.5), color=None, fill=(0, 0, 0), fill_opacity=.18, radius=.22)
             pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
-            fs, ls = _fit(W, lines, th, 7.2 if on else 6.6)
-            txt = (1, 1, 1) if lum(cols[k]) < .55 else (.16, .17, .19)
             band = fitz.Rect(x0 + 2, y0 + 2, W - 1, y0 + th - 2)
-            pg.insert_textbox(band, '\n'.join(ls), fontsize=fs, fontname='hebo' if on else 'helv', color=txt, rotate=270, align=1)
+            fs, ls = _layout(lines, th, band.width, 7.2 if on else 6.6)
+            txt = (1, 1, 1) if lum(cols[k]) < .55 else (.16, .17, .19)
+            while pg.insert_textbox(band, '\n'.join(ls), fontsize=fs, fontname='hebo' if on else 'helv', color=txt, rotate=270, align=1) < 0 and fs > 4:
+                fs -= .3  # never leave a tab blank: shrink until PyMuPDF reports the text fit
             pg.insert_link({'kind': fitz.LINK_GOTO, 'from': fitz.Rect(x0, y0, W, y0 + th), 'page': s - 1, 'to': fitz.Point(0, 0)})
 
 
 SHORT = {'Merger Model (M&A)': 'M&A', 'Leveraged Buyouts (LBOs)': 'LBO', 'Enterprise & Equity Value': 'EV / Equity',
-         'General Brain Teasers': 'Brain teaser', 'Market Knowledge': 'Markets', 'Accounting': 'Accounting'}
+         'General Brain Teasers': 'Brain teaser', 'Finance Brain Teasers': 'Brain teaser', 'Market Knowledge': 'Markets',
+         'Accounting': 'Accounting', 'Hardware & Semiconductors': 'Semis', 'Energy, Power & Renewables': 'Power',
+         'Financial Institutions': 'FIG', 'Technology, Media & Telecom': 'TMT', 'Consumer & Retail': 'Consumer',
+         'Healthcare': 'Healthcare', 'Restructuring': 'RX', 'Discounted Cash Flow (DCF)': 'DCF'}
 
 
 def short_topic(tag):
-    t = (tag or '').split(' · ')[0].strip()
+    t = re.sub(r'\s+Group$', '', (tag or '').split(' · ')[0].strip())
     return SHORT.get(t, re.sub(r'\s*\(.*?\)', '', t))

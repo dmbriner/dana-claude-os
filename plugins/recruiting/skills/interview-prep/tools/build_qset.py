@@ -345,7 +345,7 @@ def tabs_for(pages, npages, keydoc=False):
     units = []
     for i, q in enumerate(Q, 1):
         if q.get('kind') == 'follow-up' or (pre + str(i)) not in pages: continue
-        if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}'] + nb.wrap(nb.short_topic(q.get('tag', '')), 2, 14), pages[pre + str(i)]))
+        if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}', nb.short_topic(q.get('tag', ''))], pages[pre + str(i)]))
         elif not units or units[-1][2] != sec_of(q): units.append((nb.wrap(sec_of(q), 3, 16), pages[pre + str(i)], sec_of(q)))
     units = [(u[0], u[1]) for u in units]
     ends = sorted({u[1] for u in units} | ({pages['key']} if 'key' in pages and not keydoc and not SPLIT else set()) | ({pages['notes']} if 'notes' in pages else set()) | {npages + 1})
