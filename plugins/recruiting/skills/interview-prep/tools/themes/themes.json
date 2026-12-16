@@ -38,5 +38,15 @@
     "rule": "#B7D4EE",
     "hint": "#3d5a80",
     "source": "Default when a set names no theme: Daily palette, no logo"
+  },
+  "itic": {
+    "logo": "itic-logo.svg",
+    "accent": "#00808A",
+    "ink": "#1F2A33",
+    "tint": "#E8F4F5",
+    "tint2": "#CFE8EA",
+    "rule": "#A9D3D7",
+    "hint": "#2f6066",
+    "source": "Logo: invtitle.com header SVG (wordmark + tagline); teal = folder-icons brand color 00808a"
   }
 }
