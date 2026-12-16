@@ -4,6 +4,9 @@ ONE PDF per set: cover, questions with ruled writing space, then the Answer Key 
 Every answer shows a short "Concise answer" box (q["concise"]) and the full "Comprehensive answer" (q["answer"]).
 Themes (themes/themes.json, or "theme" in the set JSON) set the logo and colors: uvimco (firm sets), ibvine (IB Vine),
 daily (Daily Pack drills); no theme = "house" (same look, no logo). A missing "concise" is auto-built from the answer.
+Sources: a question may carry "sources": [{"title": "...", "path": "x.pdf"}]; each PDF is listed under the answer,
+inserted right after it, and bookmarked under that answer (Answer Key > A3 > Source: ...). A PDF cited by several answers is
+attached once (after the first) and later answers bookmark that copy. Missing files are listed, not attached.
 set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead": "...", "date": "December 2026",
            "note": "...", "instructions": ["..."],
            "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "why": "optional (what they test)",
@@ -145,6 +148,36 @@ for i, q in enumerate(Q, 1):
              + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
 
+# Sources: q["sources"] = [{"title": "...", "path": "file.pdf"}] (path absolute, or relative to the set JSON).
+# Each PDF is inserted right after that question's answer and bookmarked under it ("A3 > Source: ...").
+SETDIR = Path(args[0]).resolve().parent
+def src_items(q, quiet=False):
+    out = []
+    for s in q.get('sources') or []:
+        s = {'title': s, 'path': s} if isinstance(s, str) else s
+        p = Path(s.get('path', '')).expanduser()
+        p = p if p.is_absolute() else SETDIR / p
+        out.append((s.get('title') or p.stem, p if p.suffix.lower() == '.pdf' and p.exists() else None))
+    for t, p in ([] if quiet else out):
+        if p is None: print(f'warning {S["name"]}: source PDF missing, listed but not attached: {t}', file=sys.stderr)
+    return out
+FIRST = {}  # resolved PDF path -> number of the first answer that cites it (each PDF is attached once, there)
+def first_cites():
+    for i, q in enumerate(Q, 1):
+        for t, p in src_items(q, quiet=True):
+            if p: FIRST.setdefault(str(p), i)
+def srclist(q, i=None):
+    items = src_items(q, quiet=True)
+    if not items: return ''
+    def note(p):
+        if not p: return ' <i>(not attached)</i>'
+        f = FIRST.get(str(p))
+        return f' <i>(attached after Answer {f})</i>' if f and i and f != i else ''
+    lis = ''.join(f'<li>{fmt(t)}{note(p)}</li>' for t, p in items)
+    return f'<div class="srcs"><p class="lbl">Sources (full PDFs follow this answer; a source already attached earlier is bookmarked here and points to that copy)</p><ol>{lis}</ol></div>'
+
+first_cites()
+for q in Q: src_items(q)  # warn once about missing files
 # answer key at the back
 K = ['<div class="key">',
      f'<div class="keycover"><span class="mk">[[key]]</span>{logo}<p class="kicker">{fmt(S["course"])}</p><h2>Answer Key</h2><p class="kt">{fmt(S["title"])}</p>'
@@ -158,9 +191,10 @@ for i, q in enumerate(Q, 1):
     head = (f'↳ Follow-up {i}' + (f' to Q{q["parent_no"]}' if q.get('parent_no') else '')) if fu else f'Question {i}'
     K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if fu else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
              + (f'<div class="concise"><p class="lbl">Concise answer</p>{paras(q["concise"])}</div>' if q.get('concise') else '')
-             + f'<div class="comp"><p class="lbl">Comprehensive answer</p><div class="sol">{paras(q["answer"])}</div></div></div>')
-for q in KO:
-    K.append(f'<div class="q"><h3>{fmt(q.get("tag", ""))}</h3><div class="sol">{paras(q["answer"])}</div></div>')
+             + f'<div class="comp"><p class="lbl">Comprehensive answer</p><div class="sol">{paras(q["answer"])}</div></div>'
+             + srclist(q, i) + f'<span class="mk">[[e{i}]]</span></div>')
+for j, q in enumerate(KO):
+    K.append(f'<div class="q"><span class="mk">[[ko{j}]]</span><h3>{fmt(q.get("tag", ""))}</h3><div class="sol">{paras(q["answer"])}</div></div>')
 K.append('</div>')
 
 BASE_EXTRA = """
@@ -182,6 +216,7 @@ table.ctoc td{text-align:left}table.ctoc tr.sec td{font-weight:bold;font-size:10
 .lbl{font-size:8.5pt;letter-spacing:1.2pt;text-transform:uppercase;font-weight:bold;margin:0 0 3pt!important}
 .comp .lbl{margin-top:4pt!important}
 .cover .logo,.keycover .logo{display:block;margin:0 auto 18pt;height:44pt}
+.srcs{margin:10pt 0 0;padding-top:6pt;border-top:.5pt solid #ccc;font-size:9pt}.srcs ol{margin:2pt 0 0 14pt;padding:0}
 .runhead span{display:flex;align-items:center}.minilogo{height:13pt;margin-right:8pt;padding-right:8pt;border-right:.6pt solid #ccc}
 """
 def theme_css(t):
@@ -218,7 +253,7 @@ page_html = lambda pages: doc(name, ''.join(B).replace('@@CONTENTS@@', contents(
 render(page_html(None), pdf)
 d = fitz.open(pdf); pages = {}
 for pno in range(len(d)):
-    for m in re.findall(r'\[\[(q\d+|k\d+|key)\]\]', d[pno].get_text()):
+    for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key)\]\]', d[pno].get_text()):
         pages.setdefault(m, pno + 1)
 d.close()
 render(page_html(pages), pdf)
@@ -232,6 +267,35 @@ if 'key' in pages:
     toc.append([1, 'Answer Key', pages['key']])
     for i, q in enumerate(Q, 1):
         if q.get('kind') != 'follow-up' and ('k' + str(i)) in pages: toc.append([2, f'A{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['k' + str(i)]])
-d.set_toc(toc); d.saveIncr() if False else None
+# attach source PDFs after each answer (last page of answer i = page holding its [[e{i}]] end marker)
+ends = {}  # answer index -> 1-based page after which its sources go
+for i, q in enumerate(Q, 1):
+    pdfs = [(t, p) for t, p in src_items(q) if p]
+    if pdfs and ('e' + str(i)) in pages: ends[i] = (pages['e' + str(i)], pdfs)
+nsrc = 0
+if ends:
+    N = fitz.open(); newpg = {}; srcpg = {}  # old page -> new page; i -> [(title, new start page)]
+    after = {}; seen = {}  # path -> (start page, answer no.)
+    for i, (pg, pdfs) in ends.items(): after.setdefault(pg, []).append((i, pdfs))
+    for old in range(1, len(d) + 1):
+        N.insert_pdf(d, from_page=old - 1, to_page=old - 1); newpg[old] = len(N)
+        for i, pdfs in after.get(old, []):
+            for t, p in pdfs:
+                if str(p) in seen:  # already attached after an earlier answer: bookmark points there
+                    srcpg.setdefault(i, []).append((t + f' (attached after A{seen[str(p)][1]})', seen[str(p)][0])); continue
+                try:
+                    sd = fitz.open(p); start = len(N) + 1; N.insert_pdf(sd); sd.close()
+                    seen[str(p)] = (start, i); srcpg.setdefault(i, []).append((t, start)); nsrc += 1
+                except Exception as ex:
+                    print(f'warning {S["name"]}: could not attach {p}: {ex}', file=sys.stderr)
+    toc2 = []
+    for lvl, title, pg in toc:
+        toc2.append([lvl, title, newpg.get(pg, pg)])
+        m = re.match(r'A(\d+)\. ', title)
+        if lvl == 2 and m and int(m.group(1)) in srcpg:
+            toc2 += [[3, 'Source: ' + t[:90], sp] for t, sp in srcpg[int(m.group(1))]]
+    d.close(); d = N; toc = toc2
+d.set_toc(toc)
 tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
-print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back)')
+print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back'
+      + (f'; {nsrc} source PDFs attached after their answers' if nsrc else '') + ')')
