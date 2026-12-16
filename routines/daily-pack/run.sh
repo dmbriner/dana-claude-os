@@ -8,7 +8,30 @@ DAY="$(TZ=America/New_York date +%F)"
 # Skip if today's pack already has a guide (launchd can fire again after a wake).
 ROOT="$(sed -n 's#.*PACK = `\(.*\)/<YYYY.*#\1#p' "$CACHE/prompt.md" | head -1)"
 if ls "$ROOT/$DAY "*/"00 Podcast Guide"*.pdf >/dev/null 2>&1 && [ "${1:-}" != "--force" ]; then
-  echo "$(date): pack for $DAY already built" >> "$LOG/$DAY.log"; exit 0
+  exit 0   # already built today (the 30-minute retry checks land here silently)
+fi
+# The background job can't list the iCloud folder, so the test above fails under launchd; this local marker is what stops rebuilds.
+[ -f "$LOG/$DAY.done" ] && [ "${1:-}" != "--force" ] && exit 0
+# Never build before 6 AM: the retry timer fires all night, but the pack needs the morning's news.
+[ "$(TZ=America/New_York date +%H)" -lt 6 ] && [ "${1:-}" != "--force" ] && exit 0
+# Keep the Mac awake for the whole build (-s works with the lid closed on power; -i on battery).
+if [ -z "${CAFFEINATED:-}" ] && command -v caffeinate >/dev/null; then
+  CAFFEINATED=1 exec caffeinate -s -i /bin/bash "$0" "$@"
+fi
+# One run at a time: the retry timer must not start a second build while one is going.
+LOCK="$LOG/.running"
+if [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null; then exit 0; fi
+echo $$ > "$LOCK"; trap 'rm -f "$LOCK"' EXIT
+echo "$(date): building pack for $DAY" >> "$LOG/$DAY.log"
+# A forced rebuild never deletes the earlier pack (Dana, 2026-12-16): today's folder moves to
+# "_Earlier Versions/<folder> (saved HH.MM)" and the new build starts clean.
+if [ "${1:-}" = "--force" ]; then
+  for old in "$ROOT/$DAY "*/; do
+    [ -d "$old" ] || continue
+    mkdir -p "$ROOT/_Earlier Versions"
+    dest="$ROOT/_Earlier Versions/$(basename "$old") (saved $(date +%H.%M))"
+    mv "$old" "$dest" && echo "$(date): kept earlier version at $dest" >> "$LOG/$DAY.log"
+  done
 fi
 cd "$HOME"
 # Only these tools are allowed; anything else is refused (no prompts in headless mode).
@@ -24,4 +47,6 @@ CLAUDE="$(command -v claude 2>/dev/null)"
 "$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 \
   --allowedTools $TOOLS --disallowedTools "mcp__claude_ai_TinyFish__run_web_automation mcp__claude_ai_TinyFish__run_web_automation_async" \
   >> "$LOG/$DAY.log" 2>&1
-echo "exit $? at $(date)" >> "$LOG/$DAY.log"
+RC=$?
+echo "exit $RC at $(date)" >> "$LOG/$DAY.log"
+[ $RC -eq 0 ] && touch "$LOG/$DAY.done"

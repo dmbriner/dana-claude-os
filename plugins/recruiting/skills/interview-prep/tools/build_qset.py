@@ -13,8 +13,11 @@ set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead
                           "concise": "2-4 lines, say it out loud", "answer": "comprehensive, markdown-ish", "lines": 22, "key_only": false}],
            "theme": "uvimco" (optional),
            "key_intro": {"title": "...", "body": "markdown-ish"}  (optional primer at the start of the answer key)}
-Writes '<name>.pdf' only (answer key included at the back)."""
-import json, sys, html, subprocess, tempfile, shutil, importlib.util, os
+Output (Dana, 2026-12-16): TWO PDFs by default, '<name> – Questions (<date>).pdf' and '<name> – Answer Key (<date>).pdf', with
+tight line spacing ("compact"). Old versions are never deleted: each build is stamped with its date ("version_date" or today), a
+rebuild the same day replaces that day's files, and --new-version adds ' v2', ' v3'... instead. Opt out per set with
+"split_key": false (one PDF, key at the back), "compact": false (roomy one-question-per-page layout), "versioned": false (plain '<name>.pdf')."""
+import json, sys, html, subprocess, tempfile, shutil, importlib.util, os, datetime
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / 'ib-vine' / 'tools'
@@ -65,6 +68,8 @@ S.setdefault('note', '')
 S.setdefault('instructions', ['Answer on the lines, out loud first, then on paper.', 'The answer key is at the back: concise answer first, then the comprehensive one.'])
 KO = [q for q in S['questions'] if q.get('key_only')]  # e.g. source lists: answer key only, no question page
 Q = [q for q in S['questions'] if not q.get('key_only')]
+SPLIT = S.get('split_key', True) and '--one-pdf' not in sys.argv   # questions and answer key in separate PDFs
+COMPACT = S.get('compact', True)                                    # tight lines, questions flow (no page per question)
 BUL = r'^\s*(?:[-•*]|\d+[.)])\s+'
 def auto_concise(t):
     """Safety net when a question has no written 'concise': built only from the answer's own words.
@@ -125,7 +130,8 @@ def contents(pages):
         txt = q['q'] if len(q['q']) <= 95 else q['q'][:92].rsplit(' ', 1)[0] + '…'
         fuc = f' <span class="fuc">+{nfu} follow-ups</span>' if nfu else ''
         rows.append(f'<tr><td class="n">Q{i}</td><td>{fmt(txt)}{fuc}</td><td class="p">{pg("q"+str(i))}</td></tr>')
-    rows.append(f'<tr class="sec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
+    rows.append(f'<tr class="sec"><td colspan="2">Answer Key: separate PDF ({html.escape(KEYPDF.name)})</td><td></td></tr>' if SPLIT
+                else f'<tr class="sec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
     return f'<div class="contents"><h2>Contents</h2><table class="ctoc">{"".join(rows)}</table></div>'
 B = [cover, '@@CONTENTS@@']
 main_no = {}  # question index in Q -> printed number of its main question
@@ -135,7 +141,7 @@ for i, q in enumerate(Q, 1):
     hint = q.get('hint') or (f'What they are testing: {q["why"]}' if q.get('why') else '')
     if fu:  # follow-ups flow under their main question with a smaller writing block
         par = q.get('parent_no')
-        nl = q.get('lines', 6)
+        nl = q.get('lines', 3 if COMPACT else 6)
         B.append(f'<div class="q fu"><h3>↳ Follow-up {i}{(" to Q" + str(par)) if par else ""} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
                  + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
                  + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
@@ -144,7 +150,10 @@ for i, q in enumerate(Q, 1):
     import math  # never let the writing lines spill onto a blank page: cap to what fits under the text
     nl = min(nl, int(23.5 - 0.75 * (math.ceil(len(q['q']) / 88) + (math.ceil(len(hint) / 105) if hint else 0)) - 1.5))
     if any(x.get('kind') == 'follow-up' for x in Q[i:i+1]): nl = q.get('lines', 10)
-    B.append(f'<div class="q full page">{run}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
+    if COMPACT: nl = q.get('lines', 4)
+    newsec = sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None)
+    cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if COMPACT else ('q full page', run)
+    B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
              + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
 
@@ -202,7 +211,9 @@ if S.get('key_intro'):
 for i, q in enumerate(Q, 1):
     fu = q.get('kind') == 'follow-up'
     head = (f'↳ Follow-up {i}' + (f' to Q{q["parent_no"]}' if q.get('parent_no') else '')) if fu else f'Question {i}'
-    K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if fu else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
+    if COMPACT and not fu and sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None):
+        K.append(f'<div class="q akey newsec">{run}<h2 class="ksec">{fmt(sec_of(q))}</h2></div>')
+    K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if (fu or COMPACT) else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
              + (f'<div class="concise"><p class="lbl">Concise answer</p>{paras(q["concise"])}</div>' if q.get('concise') else '')
              + f'<div class="comp"><p class="lbl">Comprehensive answer</p><div class="sol">{paras(q["answer"])}</div></div>'
              + srclist(q, i) + f'<span class="mk">[[e{i}]]</span></div>')
@@ -252,7 +263,21 @@ body{{color:{t['ink']}}}
 .src{{color:#5a6278}}
 .contents h2{{color:{t['accent']}}}table.ctoc tr.sec td{{color:{t['accent']};border-bottom-color:{t['accent']}}}table.ctoc td.n{{color:{t['accent']}}}
 """
-css_extra = BASE_EXTRA + theme_css(TH)
+COMPACT_CSS = """
+body{line-height:1.22;font-size:11pt}
+p{margin:2pt 0}.q h3{margin:0 0 3pt}.hint{margin:1pt 0 0}
+.q{margin:0 0 9pt}.q.full{margin:0 0 10pt;break-inside:avoid}.q.full.newsec{break-before:page}
+.work{margin-top:3pt}.work .ln,.q.full .work .ln,.q.fu .work .ln{height:17pt}
+.q.fu{margin:6pt 0 0}
+.key .q.akey{break-before:auto;margin:10pt 0 0;padding-top:6pt;border-top:.6pt solid #bbb}
+.key .q.akey.newsec{break-before:page;border-top:0;padding-top:0;margin:0}
+.ksec{font-size:15pt;margin:0 0 4pt}
+.key .q.akfu{margin:8pt 0 0;padding-top:5pt}
+.sol p,.key p{margin:2pt 0}.key li{margin:.5pt 0}.key ul{margin:1pt 0}
+.concise{padding:3pt 8pt;margin:4pt 0 6pt}.srcs{margin:6pt 0 0;padding-top:4pt}
+table.ctoc td{padding:1pt 4pt}
+"""
+css_extra = BASE_EXTRA + theme_css(TH) + (COMPACT_CSS + f'.ksec{{color:{TH["accent"]}}}' if COMPACT else '')
 import fitz  # PyMuPDF (pip install --user pymupdf)
 def render(html_text, pdf_path):
     tmp = Path(tempfile.mkdtemp()); hp = tmp / 'set.html'; hp.write_text(html_text)
@@ -261,17 +286,44 @@ def render(html_text, pdf_path):
                     f'--print-to-pdf={pdf_path}', hp.as_uri()], stderr=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, timeout=300, check=True)
     shutil.rmtree(prof, ignore_errors=True); shutil.rmtree(tmp, ignore_errors=True)
-name = S['name']; pdf = out / (name + '.pdf')
-page_html = lambda pages: doc(name, ''.join(B).replace('@@CONTENTS@@', contents(pages)) + ''.join(K)).replace('</style>', css_extra + '</style>', 1)
+name = S['name']
+def outname(kind):  # dated versions; never overwrite an earlier day's file
+    if S.get('versioned', True) is False:
+        return out / (f'{name} – {kind}.pdf' if SPLIT else f'{name}.pdf')
+    stamp = str(S.get('version_date') or datetime.date.today().isoformat())
+    return out / (f'{name} – {kind} ({stamp}{VSUF}).pdf' if SPLIT else f'{name} ({stamp}{VSUF}).pdf')
+VSUF = ''
+if '--new-version' in sys.argv and S.get('versioned', True) is not False:
+    k = 2
+    while outname('Questions').exists() or outname('Answer Key').exists(): VSUF = f' v{k}'; k += 1
+pdf = outname('Questions'); KEYPDF = outname('Answer Key') if SPLIT else pdf
+withcss = lambda h: h.replace('</style>', css_extra + '</style>', 1)
+if SPLIT:
+    page_html = lambda pages: withcss(doc(name + ' – Questions', ''.join(B).replace('@@CONTENTS@@', contents(pages))))
+    key_html = withcss(doc(name + ' – Answer Key', ''.join(K)))
+else:
+    page_html = lambda pages: withcss(doc(name, ''.join(B).replace('@@CONTENTS@@', contents(pages)) + ''.join(K)))
+def markers(path):
+    pg = {}; dd = fitz.open(path)
+    for pno in range(len(dd)):
+        for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key)\]\]', dd[pno].get_text()):
+            pg.setdefault(m, pno + 1)
+    dd.close(); return pg
 render(page_html(None), pdf)
-d = fitz.open(pdf); pages = {}
-for pno in range(len(d)):
-    for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key)\]\]', d[pno].get_text()):
-        pages.setdefault(m, pno + 1)
-d.close()
+pages = markers(pdf)
 render(page_html(pages), pdf)
-d = fitz.open(pdf); toc = [[1, 'Cover', 1], [1, 'Contents', 2]]; last = None
-for i, q in enumerate(Q, 1):
+if SPLIT:  # questions PDF: outline of sections + questions, saved now; the code below finishes the answer key PDF
+    d = fitz.open(pdf); toc = [[1, 'Cover', 1], [1, 'Contents', 2]]; last = None
+    for i, q in enumerate(Q, 1):
+        if q.get('kind') == 'follow-up' or ('q' + str(i)) not in pages: continue
+        sc = sec_of(q)
+        if sc != last: toc.append([1, sc or 'Questions', pages['q' + str(i)]]); last = sc
+        toc.append([2, f'Q{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['q' + str(i)]])
+    d.set_toc(toc); tmpq = str(pdf) + '.tmp.pdf'; d.save(tmpq, garbage=3, deflate=True); d.close(); Path(tmpq).replace(pdf)
+    print('built', pdf.name, f'({len(fitz.open(pdf))} pages)')
+    render(key_html, KEYPDF); pages = markers(KEYPDF); pdf = KEYPDF
+d = fitz.open(pdf); toc = [] if SPLIT else [[1, 'Cover', 1], [1, 'Contents', 2]]; last = None
+for i, q in enumerate([] if SPLIT else Q, 1):
     if q.get('kind') == 'follow-up' or ('q' + str(i)) not in pages: continue
     sc = sec_of(q)
     if sc != last: toc.append([1, sc or 'Questions', pages['q' + str(i)]]); last = sc
@@ -333,5 +385,5 @@ if srcfile:
     toc = toc3
 d.set_toc(toc)
 tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
-print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back'
+print('built', pdf.name if SPLIT else name, f'({len(fitz.open(pdf))} pages; ' + ('answer key' if SPLIT else 'contents + bookmarks; answer key at the back')
       + ((f'; {nsrc} source PDFs attached after their answers' if ATTACH else f'; sources in Sources/{name}/ ({nsrc} PDFs, {ncopied} newly copied)') if nsrc else '') + ')')
