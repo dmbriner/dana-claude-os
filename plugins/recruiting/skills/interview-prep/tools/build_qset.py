@@ -14,7 +14,7 @@ set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead
            "theme": "uvimco" (optional),
            "key_intro": {"title": "...", "body": "markdown-ish"}  (optional primer at the start of the answer key)}
 Writes '<name>.pdf' only (answer key included at the back)."""
-import json, sys, html, subprocess, tempfile, shutil, importlib.util
+import json, sys, html, subprocess, tempfile, shutil, importlib.util, os
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / 'ib-vine' / 'tools'
@@ -308,9 +308,7 @@ if ends:
         if lvl == 2 and m and int(m.group(1)) in srcpg:
             toc2 += [[3, 'Source: ' + t[:90], sp] for t, sp in srcpg[int(m.group(1))]]
     d.close(); d = N; toc = toc2
-d.set_toc(toc)
-tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
-ncopied = 0
+ncopied = 0; srcfile = {}  # answer no. -> [(title, path in Sources folder)]
 if not ATTACH and any(q.get('sources') for q in Q):
     SRCDIR.mkdir(parents=True, exist_ok=True); idx = []
     for i, q in enumerate(Q, 1):
@@ -318,10 +316,22 @@ if not ATTACH and any(q.get('sources') for q in Q):
         if not items: continue
         idx.append(f'Q{i}. {re.sub(r"[*_]", "", q["q"])}')
         for t, p in items:
-            d = src_dest(p)
-            if not d.exists(): shutil.copy2(p, d); ncopied += 1
-            idx.append(f'    {d.name}')
+            dst = src_dest(p)
+            if not dst.exists(): shutil.copy2(p, dst); ncopied += 1
+            idx.append(f'    {dst.name}'); srcfile.setdefault(i, []).append((t, dst))
     (SRCDIR / '_Index - which answer cites which source.txt').write_text('\n'.join(idx) + '\n')
     nsrc = len(list(SRCDIR.glob('*.pdf')))
+# outline: under each answer, one bookmark per source that opens the file in the Sources folder (file:// link; Preview ignores Launch actions)
+if srcfile:
+    toc3 = []
+    for e in toc:
+        toc3.append(e)
+        m = re.match(r'A(\d+)\. ', e[1])
+        if e[0] == 2 and m and int(m.group(1)) in srcfile:
+            for t, f in srcfile[int(m.group(1))]:
+                toc3.append([3, 'Source: ' + t[:90], -1, {'kind': fitz.LINK_URI, 'uri': Path(f).resolve().as_uri()}])
+    toc = toc3
+d.set_toc(toc)
+tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
 print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back'
       + ((f'; {nsrc} source PDFs attached after their answers' if ATTACH else f'; sources in Sources/{name}/ ({nsrc} PDFs, {ncopied} newly copied)') if nsrc else '') + ')')
