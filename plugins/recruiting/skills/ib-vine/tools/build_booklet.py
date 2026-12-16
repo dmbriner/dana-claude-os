@@ -28,7 +28,7 @@ def src(m):
 diff = collections.Counter(m['difficulty'] for m in metas if m['difficulty'])
 firms = sorted({m['source'] for m in metas if m['source'] and m['source'] != 'Unspecified'})
 S = {
-    "name": f"Problem Set {n}", "theme": "ibvine",
+    "name": f"Problem Set {n}", "theme": "ibvine", "versioned": False,  # plain name: the Daily Pack picks up "Problem Set N.pdf"
     "course": "IB Vine Technicals · Investment Banking Interview Prep",
     "title": f"Problem Set {n}", "runhead": f"IB Vine Technicals · Problem Set {n}", "date": "December 2026",
     "meta": [f"Difficulty: {', '.join(f'{v} {k}' for k, v in diff.items())}",

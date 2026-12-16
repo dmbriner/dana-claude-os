@@ -1,0 +1,124 @@
+"""Notebook look for every booklet (Dana, 2026-12-16): a pastel spiral-notebook cover with a cream label (her name, start
+date, score), and clickable colored tabs down the right edge of every page after the cover. Tabs are shades of the theme's
+notebook color (light -> dark), the tab for the page you're on sticks out, and the text is sized to fit inside each tab.
+Used by build_qset.py; the theme key "nb_base" sets the notebook color (default: the theme accent)."""
+import json, html, re
+from pathlib import Path
+import fitz
+
+
+def _root():
+    p = Path(__file__).resolve()
+    for d in p.parents:
+        if (d / '.claude-plugin' / 'marketplace.json').exists(): return d
+    return None
+
+
+def owner_name():
+    r = _root()
+    try:
+        prof = json.load(open(r / 'private' / 'profile.json'))
+        return prof.get('notebook_name') or prof.get('name') or ''
+    except Exception:
+        return ''
+
+
+def mix(a, b, t):
+    a = [int(a[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#' + ''.join(f'{round(x + (y - x) * t):02X}' for x, y in zip(a, b))
+
+
+def rgb(h): return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def lum(h):
+    r, g, b = rgb(h); return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def palette(TH):
+    base = TH.get('nb_base') or TH['accent']
+    return {'base': base, 'light': mix(base, '#FFFFFF', .80), 'paper': mix(base, '#FFFFFF', .70), 'ink': mix(base, '#000000', .45)}
+
+
+def shades(TH, n):
+    p = palette(TH); lo = mix(p['base'], '#FFFFFF', .86)
+    return [mix(lo, p['base'], (i / max(n - 1, 1)) * .95) for i in range(n)]
+
+
+def cover_html(S, TH, kind, nq, marker=''):
+    """Full-bleed spiral notebook cover. kind = 'Questions' or 'Answer Key'."""
+    p = palette(TH); esc = lambda t: html.escape(str(t), quote=False)
+    logo = f'<img src="{TH["logo_uri"]}" style="height:20pt">' if TH.get('logo_uri') else ''
+    rings = ''.join(
+        f'<div style="position:absolute;left:.18in;top:{0.55 + i * 0.42}in;width:.55in;height:.16in;border-radius:10pt;background:linear-gradient(#f6f6f6,#a5a5a5)"></div>'
+        f'<div style="position:absolute;left:.5in;top:{0.57 + i * 0.42}in;width:.12in;height:.12in;border-radius:50%;background:#fff;box-shadow:inset 0 1pt 2pt rgba(0,0,0,.4)"></div>'
+        for i in range(24))
+    rows = [('Name', owner_name()), ('Started', '')] + ([('Score', f'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ {nq}')] if kind == 'Questions' else [('Checked', '')])
+    fields = ''.join(f'<div style="display:flex;gap:8pt;margin-top:12pt;font-size:11pt"><span style="width:62pt;color:#777">{l}</span>'
+                     f'<span style="flex:1;border-bottom:.8pt solid #bbb;font-style:italic">{esc(v) if l == "Name" else v}</span></div>' for l, v in rows)
+    meta = ''.join(f'<div style="font-size:9.5pt;color:#666;margin-top:3pt">{esc(m)}</div>' for m in (S.get('meta') or [])[:3])
+    sc = "font-family:'Helvetica Neue',Arial,sans-serif;font-size:8.5pt;letter-spacing:2.5pt;text-transform:uppercase"
+    return (f'<div class="nbcover">{marker}<div style="position:absolute;inset:0;background:{p["light"]};'
+            f'background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.28) 0 2pt,transparent 2pt 5pt)"></div>{rings}'
+            f'<div style="position:absolute;left:1.9in;right:1.1in;top:2.4in;background:#FBFAF4;border-radius:10pt;padding:26pt 30pt;'
+            f'box-shadow:0 2pt 6pt rgba(0,0,0,.15);color:#1d1e22">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center">{logo}<span style="{sc}">{esc(kind)}</span></div>'
+            f'<div style="font-size:30pt;font-weight:bold;margin-top:14pt;line-height:1.1">{esc(S["title"])}</div>'
+            f'<div style="{sc};color:#777;margin-top:6pt;line-height:1.5">{esc(S["course"])}</div>{meta}{fields}</div>'
+            f'<div style="position:absolute;left:1.9in;bottom:.7in;{sc};color:{p["ink"]}">{esc(S.get("date", ""))}</div></div>')
+
+
+COVER_CSS = """
+.nbcover{page:bleed;position:relative;width:8.5in;height:10.98in;overflow:hidden;break-after:page;margin:0}
+.q.xtra h3 span{font-style:italic}
+"""
+
+
+def _fit(page_w, lines, h, maxfs=7.0, minfs=5.0):
+    """Font size so every line fits along the tab's height (text runs vertically)."""
+    fs = maxfs
+    while fs > minfs and max(fitz.get_text_length(l, 'helv', fs) for l in lines) > h - 6: fs -= .25
+    out = []
+    for l in lines:
+        while fitz.get_text_length(l, 'helv', fs) > h - 6 and len(l) > 2: l = l[:-2].rstrip() + '…'
+        out.append(l)
+    return fs, out
+
+
+def wrap(label, n=2, width=16):
+    words, lines, cur = label.split(), [], ''
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > width and len(lines) < n - 1: lines.append(cur); cur = w
+        else: cur = (cur + ' ' + w).strip()
+    lines.append(cur); return lines
+
+
+def add_tabs(doc, TH, tabs, first_page=1):
+    """tabs: [(lines, start, end)] with 1-based inclusive page ranges; target = start. Drawn on every page >= first_page+1."""
+    if not tabs: return
+    W, H = doc[0].rect.width, doc[0].rect.height
+    top, bot = 34, H - 30; n = len(tabs)
+    th = min(60, (bot - top) / n - 2.5); gap = 2.5
+    cols = shades(TH, n)
+    for pno in range(first_page, len(doc)):
+        pg = doc[pno]; cur = pno + 1
+        for k, (lines, s, e) in enumerate(tabs):
+            on = s <= cur <= e
+            x0 = W - (44 if on else 30); y0 = top + k * (th + gap)
+            r = fitz.Rect(x0, y0, W + 8, y0 + th)
+            if on: pg.draw_rect(r + (-1.5, 1.5, -1.5, 1.5), color=None, fill=(0, 0, 0), fill_opacity=.18, radius=.22)
+            pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
+            fs, ls = _fit(W, lines, th, 7.2 if on else 6.6)
+            txt = (1, 1, 1) if lum(cols[k]) < .55 else (.16, .17, .19)
+            band = fitz.Rect(x0 + 2, y0 + 2, W - 1, y0 + th - 2)
+            pg.insert_textbox(band, '\n'.join(ls), fontsize=fs, fontname='hebo' if on else 'helv', color=txt, rotate=270, align=1)
+            pg.insert_link({'kind': fitz.LINK_GOTO, 'from': fitz.Rect(x0, y0, W, y0 + th), 'page': s - 1, 'to': fitz.Point(0, 0)})
+
+
+SHORT = {'Merger Model (M&A)': 'M&A', 'Leveraged Buyouts (LBOs)': 'LBO', 'Enterprise & Equity Value': 'EV / Equity',
+         'General Brain Teasers': 'Brain teaser', 'Market Knowledge': 'Markets', 'Accounting': 'Accounting'}
+
+
+def short_topic(tag):
+    t = (tag or '').split(' · ')[0].strip()
+    return SHORT.get(t, re.sub(r'\s*\(.*?\)', '', t))

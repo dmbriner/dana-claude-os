@@ -13,8 +13,12 @@ set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead
                           "concise": "2-4 lines, say it out loud", "answer": "comprehensive, markdown-ish", "lines": 22, "key_only": false}],
            "theme": "uvimco" (optional),
            "key_intro": {"title": "...", "body": "markdown-ish"}  (optional primer at the start of the answer key)}
-Output (Dana, 2026-12-16): TWO PDFs by default, '<name> – Questions (<date>).pdf' and '<name> – Answer Key (<date>).pdf', with
-tight line spacing ("compact"). Old versions are never deleted: each build is stamped with its date ("version_date" or today), a
+Output (Dana, 2026-12-16): ONE PDF, answers at the end (she briefly wanted a separate key; "split_key": true or --split-key
+still makes '<name> – Questions (<date>).pdf' + '<name> – Answer Key (<date>).pdf'), tight line spacing ("compact"), and the
+NOTEBOOK look (notebook.py): pastel spiral-notebook cover with her name, a blank "extra space" page after every problem, lined Notes
+pages at the end, and clickable colored tabs on the right edge of every page (one per problem when a set has <= 12 problems, else one
+per section, plus Answers / Notes / Contents). Tabs are drawn into the page and link to page numbers, so they survive GoodNotes import.
+"notebook": false turns the notebook look off. Old versions are never deleted: each build is stamped with its date ("version_date" or today), a
 rebuild the same day replaces that day's files, and --new-version adds ' v2', ' v3'... instead. Opt out per set with
 "split_key": false (one PDF, key at the back), "compact": false (roomy one-question-per-page layout), "versioned": false (plain '<name>.pdf')."""
 import json, sys, html, subprocess, tempfile, shutil, importlib.util, os, datetime
@@ -68,7 +72,10 @@ S.setdefault('note', '')
 S.setdefault('instructions', ['Answer on the lines, out loud first, then on paper.', 'The answer key is at the back: concise answer first, then the comprehensive one.'])
 KO = [q for q in S['questions'] if q.get('key_only')]  # e.g. source lists: answer key only, no question page
 Q = [q for q in S['questions'] if not q.get('key_only')]
-SPLIT = S.get('split_key', True) and '--one-pdf' not in sys.argv   # questions and answer key in separate PDFs
+SPLIT = (S.get('split_key', False) or '--split-key' in sys.argv) and '--one-pdf' not in sys.argv   # default: answers at the end
+NOTEBOOK = S.get('notebook', True)
+import notebook as nb
+PERQ = NOTEBOOK and sum(1 for q in Q if q.get('kind') != 'follow-up') <= 12   # one tab + one extra page per problem
 COMPACT = S.get('compact', True)                                    # tight lines, questions flow (no page per question)
 BUL = r'^\s*(?:[-•*]|\d+[.)])\s+'
 def auto_concise(t):
@@ -113,6 +120,8 @@ cover = (f'<div class="cover">{logo}<h1>{fmt(S["course"])}</h1><h2>{fmt(S["title
          + (f'<p class="note">{fmt(S["note"])}</p>' if S['note'] else '') + '<p><b>Instructions:</b></p><ul>'
          + ''.join(f'<li>{fmt(x)}</li>' for x in S['instructions']) + '</ul>'
          + '<p class="donot">Do not turn page until instructed!</p></div>')
+if NOTEBOOK:
+    cover = nb.cover_html(S, TH, 'Questions', len(Q))
 def sec_of(q):
     return q.get('section') or (q.get('tag', '').split(' · ')[0] if q.get('tag') else '')
 def contents(pages):
@@ -132,13 +141,24 @@ def contents(pages):
         rows.append(f'<tr><td class="n">Q{i}</td><td>{fmt(txt)}{fuc}</td><td class="p">{pg("q"+str(i))}</td></tr>')
     rows.append(f'<tr class="sec"><td colspan="2">Answer Key: separate PDF ({html.escape(KEYPDF.name)})</td><td></td></tr>' if SPLIT
                 else f'<tr class="sec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
-    return f'<div class="contents"><h2>Contents</h2><table class="ctoc">{"".join(rows)}</table></div>'
+    ins = ('<p style="margin:0 0 4pt"><b>Instructions:</b> ' + ' '.join(fmt(x) for x in S['instructions']) + '</p>'
+           + (f'<p class="hint" style="margin:0 0 8pt">{fmt(S["note"])}</p>' if S['note'] else '')) if NOTEBOOK else ''
+    return f'<div class="contents"><h2>Contents</h2>{ins}<table class="ctoc">{"".join(rows)}</table></div>'
 B = [cover, '@@CONTENTS@@']
+XL = 34 if COMPACT else 23
+def xtra(label):
+    return (f'<div class="q full page xtra">{run}<h3>{label} <span>[extra space]</span></h3>'
+            + '<div class="work">' + '<div class="ln"></div>' * XL + '</div></div>')
+lastmain = None
 main_no = {}  # question index in Q -> printed number of its main question
 for i, q in enumerate(Q, 1):
     fu = q.get('kind') == 'follow-up'
     if not fu: main_no[i] = i
     hint = q.get('hint') or (f'What they are testing: {q["why"]}' if q.get('why') else '')
+    if not fu and NOTEBOOK:
+        if PERQ and lastmain: B.append(xtra(f'Question {lastmain}'))
+        elif not PERQ and lastmain and sec_of(q) != sec_of(Q[lastmain - 1]): B.append(xtra(fmt(sec_of(Q[lastmain - 1]))))
+    if not fu: lastmain = i
     if fu:  # follow-ups flow under their main question with a smaller writing block
         par = q.get('parent_no')
         nl = q.get('lines', 3 if COMPACT else 6)
@@ -150,12 +170,15 @@ for i, q in enumerate(Q, 1):
     import math  # never let the writing lines spill onto a blank page: cap to what fits under the text
     nl = min(nl, int(23.5 - 0.75 * (math.ceil(len(q['q']) / 88) + (math.ceil(len(hint) / 105) if hint else 0)) - 1.5))
     if any(x.get('kind') == 'follow-up' for x in Q[i:i+1]): nl = q.get('lines', 10)
-    if COMPACT: nl = q.get('lines', 4)
+    if COMPACT: nl = q.get('lines', round(nl * 25 / 17) if PERQ else 4)
     newsec = sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None)
-    cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if COMPACT else ('q full page', run)
+    cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if (COMPACT and not PERQ) else ('q full page', run)
     B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
              + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
+
+if NOTEBOOK and lastmain:
+    B.append(xtra(f'Question {lastmain}' if PERQ else fmt(sec_of(Q[lastmain - 1]))))
 
 # Sources: q["sources"] = [{"title": "...", "path": "file.pdf"}] (path absolute, or relative to the set JSON).
 # Each PDF is inserted right after that question's answer and bookmarked under it ("A3 > Source: ...").
@@ -219,6 +242,10 @@ for i, q in enumerate(Q, 1):
              + srclist(q, i) + f'<span class="mk">[[e{i}]]</span></div>')
 for j, q in enumerate(KO):
     K.append(f'<div class="q"><span class="mk">[[ko{j}]]</span><h3>{fmt(q.get("tag", ""))}</h3><div class="sol">{paras(q["answer"])}</div></div>')
+if NOTEBOOK:
+    K[1] = nb.cover_html(S, TH, 'Answer Key', len(Q), '<span class="mk">[[key]]</span>') if SPLIT else f'<div class="keycover"><span class="mk">[[key]]</span>{logo}<p class="kicker">{fmt(S["course"])}</p><h2>Answers</h2><p class="kt">{fmt(S["title"])}</p></div>'
+    K.append(f'<div class="q full page"><span class="mk">[[notes]]</span>{run}<h3>Notes</h3><div class="work">' + '<div class="ln"></div>' * XL + '</div></div>')
+    K.append(f'<div class="q full page">{run}<h3>Notes</h3><div class="work">' + '<div class="ln"></div>' * XL + '</div></div>')
 K.append('</div>')
 
 BASE_EXTRA = """
@@ -277,7 +304,7 @@ p{margin:2pt 0}.q h3{margin:0 0 3pt}.hint{margin:1pt 0 0}
 .concise{padding:3pt 8pt;margin:4pt 0 6pt}.srcs{margin:6pt 0 0;padding-top:4pt}
 table.ctoc td{padding:1pt 4pt}
 """
-css_extra = BASE_EXTRA + theme_css(TH) + (COMPACT_CSS + f'.ksec{{color:{TH["accent"]}}}' if COMPACT else '')
+css_extra = BASE_EXTRA + theme_css(TH) + (COMPACT_CSS + f'.ksec{{color:{TH["accent"]}}}' if COMPACT else '') + (nb.COVER_CSS if NOTEBOOK else '')
 import fitz  # PyMuPDF (pip install --user pymupdf)
 def render(html_text, pdf_path):
     tmp = Path(tempfile.mkdtemp()); hp = tmp / 'set.html'; hp.write_text(html_text)
@@ -306,12 +333,28 @@ else:
 def markers(path):
     pg = {}; dd = fitz.open(path)
     for pno in range(len(dd)):
-        for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key)\]\]', dd[pno].get_text()):
+        for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key|notes)\]\]', dd[pno].get_text()):
             pg.setdefault(m, pno + 1)
     dd.close(); return pg
 render(page_html(None), pdf)
 pages = markers(pdf)
 render(page_html(pages), pdf)
+def tabs_for(pages, npages, keydoc=False):
+    if not NOTEBOOK or ATTACH: return []
+    pre = 'k' if keydoc else 'q'
+    units = []
+    for i, q in enumerate(Q, 1):
+        if q.get('kind') == 'follow-up' or (pre + str(i)) not in pages: continue
+        if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}'] + nb.wrap(nb.short_topic(q.get('tag', '')), 2, 14), pages[pre + str(i)]))
+        elif not units or units[-1][2] != sec_of(q): units.append((nb.wrap(sec_of(q), 3, 16), pages[pre + str(i)], sec_of(q)))
+    units = [(u[0], u[1]) for u in units]
+    ends = sorted({u[1] for u in units} | ({pages['key']} if 'key' in pages and not keydoc and not SPLIT else set()) | ({pages['notes']} if 'notes' in pages else set()) | {npages + 1})
+    nxt = lambda s: min(x for x in ends if x > s) - 1
+    tabs = [(l, st, nxt(st)) for l, st in units]
+    if 'key' in pages and not SPLIT and not keydoc: tabs.append((['Answers'], pages['key'], nxt(pages['key'])))
+    if 'notes' in pages: tabs.append((['Notes'], pages['notes'], npages))
+    if not keydoc: tabs.append((['Contents'], 2, (units[0][1] - 1) if units else 2))
+    return tabs
 if SPLIT:  # questions PDF: outline of sections + questions, saved now; the code below finishes the answer key PDF
     d = fitz.open(pdf); toc = [[1, 'Cover', 1], [1, 'Contents', 2]]; last = None
     for i, q in enumerate(Q, 1):
@@ -319,6 +362,7 @@ if SPLIT:  # questions PDF: outline of sections + questions, saved now; the code
         sc = sec_of(q)
         if sc != last: toc.append([1, sc or 'Questions', pages['q' + str(i)]]); last = sc
         toc.append([2, f'Q{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['q' + str(i)]])
+    nb.add_tabs(d, TH, tabs_for(pages, len(d)))
     d.set_toc(toc); tmpq = str(pdf) + '.tmp.pdf'; d.save(tmpq, garbage=3, deflate=True); d.close(); Path(tmpq).replace(pdf)
     print('built', pdf.name, f'({len(fitz.open(pdf))} pages)')
     render(key_html, KEYPDF); pages = markers(KEYPDF); pdf = KEYPDF
@@ -383,6 +427,8 @@ if srcfile:
             for t, f in srcfile[int(m.group(1))]:
                 toc3.append([3, 'Source: ' + t[:90], -1, {'kind': fitz.LINK_URI, 'uri': Path(f).resolve().as_uri()}])
     toc = toc3
+if NOTEBOOK and not ATTACH:
+    nb.add_tabs(d, TH, tabs_for(pages, len(d), keydoc=SPLIT))
 d.set_toc(toc)
 tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
 print('built', pdf.name if SPLIT else name, f'({len(fitz.open(pdf))} pages; ' + ('answer key' if SPLIT else 'contents + bookmarks; answer key at the back')

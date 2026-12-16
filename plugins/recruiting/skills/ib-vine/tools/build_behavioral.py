@@ -33,7 +33,7 @@ def source(c):
     return rep[0] + (' · ' + ', '.join(rest) if rest else '')
 
 def build(n, batch, outdir=BEH):
-    S = {"name": f"IB Vine Behavioral Set {n}", "course": "IB Vine Behaviorals · Fit & Story Practice",
+    S = {"name": f"IB Vine Behavioral Set {n}", "versioned": False, "course": "IB Vine Behaviorals · Fit & Story Practice",
          "title": f"IB Vine Behavioral Set {n}", "runhead": f"IB Vine Behavioral Set {n}",
          "date": "December 2026", "theme": "ibvine",
          "note": "Real behavioral questions reported from bank interviews (IB Vine). Answer out loud first, then write your version.",

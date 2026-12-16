@@ -11,13 +11,14 @@
   },
   "ibvine": {
     "logo": "ibvine-logo.svg",
-    "accent": "#3A7D5C",
+    "accent": "#3F4147",
     "ink": "#141518",
-    "tint": "#EFF6F1",
-    "tint2": "#D9ECDF",
-    "rule": "#BCD9C6",
-    "hint": "#4d6b5a",
-    "source": "Logo: ibvine.io favicon (white asterisk on black tile) + wordmark, redrawn as SVG; sage accent (IB Vine's own palette is monochrome)"
+    "tint": "#F1F1F3",
+    "tint2": "#E2E3E7",
+    "rule": "#D3D4D9",
+    "hint": "#5b5f66",
+    "source": "Logo: ibvine.io favicon (white asterisk on black tile) + wordmark, redrawn as SVG; graphite palette to match the black/white logo (Dana 2026-12-16: notebook color accurate to the logo, no green)",
+    "nb_base": "#55575E"
   },
   "daily": {
     "logo": "daily-logo.svg",
