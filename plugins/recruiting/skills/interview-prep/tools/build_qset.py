@@ -339,14 +339,25 @@ def markers(path):
 render(page_html(None), pdf)
 pages = markers(pdf)
 render(page_html(pages), pdf)
+MAINS = [q for q in Q if q.get('kind') != 'follow-up']
+SAME_TOPIC = len({nb.short_topic(q.get('tag', '')) for q in MAINS}) <= 1 and len(MAINS) > 1
+def sec_short(x):  # drop a prefix every section shares ("Investors Title · Role" -> "Role"), and any "(...)" aside
+    secs = [sec_of(q) for q in MAINS]; parts = [s_.split(' · ') for s_ in secs]
+    k = 0
+    while all(len(pp) > k + 1 for pp in parts) and len({pp[k] for pp in parts}) == 1: k += 1
+    t = re.sub(r'\s*\(.*?\)', '', ' · '.join(x.split(' · ')[k:])).strip()
+    return re.split(r'[:,]| — | – ', t)[0].strip()  # 'Every metric, pillar by pillar' -> 'Every metric'
+def tab_label(q):
+    if q.get('tab'): return q['tab']
+    return sec_short(sec_of(q)) if SAME_TOPIC else nb.short_topic(q.get('tag', ''))
 def tabs_for(pages, npages, keydoc=False):
     if not NOTEBOOK or ATTACH: return []
     pre = 'k' if keydoc else 'q'
     units = []
     for i, q in enumerate(Q, 1):
         if q.get('kind') == 'follow-up' or (pre + str(i)) not in pages: continue
-        if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}', q.get('tab') or nb.short_topic(q.get('tag', ''))], pages[pre + str(i)]))
-        elif not units or units[-1][2] != sec_of(q): units.append((nb.wrap(sec_of(q), 3, 16), pages[pre + str(i)], sec_of(q)))
+        if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}', tab_label(q)], pages[pre + str(i)]))
+        elif not units or units[-1][2] != sec_of(q): units.append((nb.wrap(q.get('tab') or sec_short(sec_of(q)), 3, 16), pages[pre + str(i)], sec_of(q)))
     units = [(u[0], u[1]) for u in units]
     ends = sorted({u[1] for u in units} | ({pages['key']} if 'key' in pages and not keydoc and not SPLIT else set()) | ({pages['notes']} if 'notes' in pages else set()) | {npages + 1})
     nxt = lambda s: min(x for x in ends if x > s) - 1
