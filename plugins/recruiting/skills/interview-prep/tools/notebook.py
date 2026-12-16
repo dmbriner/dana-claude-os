@@ -41,8 +41,9 @@ def palette(TH):
 
 
 def shades(TH, n):
-    p = palette(TH); lo = mix(p['base'], '#FFFFFF', .86)
-    return [mix(lo, p['base'], (i / max(n - 1, 1)) * .95) for i in range(n)]
+    """Pastel to medium shades of the notebook color, light enough that one dark text color reads on every tab."""
+    p = palette(TH); lo, hi = mix(p['base'], '#FFFFFF', .90), mix(p['base'], '#FFFFFF', .42)
+    return [mix(lo, hi, i / max(n - 1, 1)) for i in range(n)]
 
 
 def cover_html(S, TH, kind, nq, marker=''):
@@ -122,7 +123,7 @@ def add_tabs(doc, TH, tabs, first_page=1):
             pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
             band = fitz.Rect(x0 + 2, y0 + 2, W - 1, y0 + th - 2)
             fs, ls = _layout(lines, th, band.width, 7.2 if on else 6.6)
-            txt = (1, 1, 1) if lum(cols[k]) < .55 else (.16, .17, .19)
+            txt = rgb(mix(palette(TH)['base'], '#000000', .55))  # one text color on every tab
             while pg.insert_textbox(band, '\n'.join(ls), fontsize=fs, fontname='hebo' if on else 'helv', color=txt, rotate=270, align=1) < 0 and fs > 4:
                 fs -= .3  # never leave a tab blank: shrink until PyMuPDF reports the text fit
             pg.insert_link({'kind': fitz.LINK_GOTO, 'from': fitz.Rect(x0, y0, W, y0 + th), 'page': s - 1, 'to': fitz.Point(0, 0)})
