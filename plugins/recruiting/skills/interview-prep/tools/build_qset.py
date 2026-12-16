@@ -4,9 +4,9 @@ ONE PDF per set: cover, questions with ruled writing space, then the Answer Key 
 Every answer shows a short "Concise answer" box (q["concise"]) and the full "Comprehensive answer" (q["answer"]).
 Themes (themes/themes.json, or "theme" in the set JSON) set the logo and colors: uvimco (firm sets), ibvine (IB Vine),
 daily (Daily Pack drills); no theme = "house" (same look, no logo). A missing "concise" is auto-built from the answer.
-Sources: a question may carry "sources": [{"title": "...", "path": "x.pdf"}]; each PDF is listed under the answer,
-inserted right after it, and bookmarked under that answer (Answer Key > A3 > Source: ...). A PDF cited by several answers is
-attached once (after the first) and later answers bookmark that copy. Missing files are listed, not attached.
+Sources: a question may carry "sources": [{"title": "...", "path": "x.pdf"}]. Default: each answer lists its sources (titles link
+to the files) and every cited PDF is copied into <out_dir>/Sources/<name>/ with an index of which answer cites which file.
+With "attach_sources": true (or --attach-sources) the PDFs are instead inserted after each answer and bookmarked under it.
 set.json: {"name": "file stem", "course": "cover line", "title": "...", "runhead": "...", "date": "December 2026",
            "note": "...", "instructions": ["..."],
            "questions": [{"q": "...", "tag": "Resume · ITC", "level": "optional", "hint": "optional", "why": "optional (what they test)",
@@ -166,15 +166,28 @@ def first_cites():
     for i, q in enumerate(Q, 1):
         for t, p in src_items(q, quiet=True):
             if p: FIRST.setdefault(str(p), i)
+ATTACH = bool(S.get('attach_sources')) or '--attach-sources' in sys.argv  # default: sources go in a folder, not inside the PDF
+SRCDIR = out / 'Sources' / S['name']
+def src_dest(p):  # where a cited PDF lives in the set's Sources folder (files already there stay put)
+    p = Path(p)
+    if p.parent.resolve() == SRCDIR.resolve(): return p
+    d = SRCDIR / p.name
+    if d.exists() and d.stat().st_size != p.stat().st_size:  # same name, different file: tag with its source folder
+        d = SRCDIR / f'{p.stem} ({p.parent.name}){p.suffix}'
+    return d
 def srclist(q, i=None):
     items = src_items(q, quiet=True)
     if not items: return ''
-    def note(p):
-        if not p: return ' <i>(not attached)</i>'
-        f = FIRST.get(str(p))
-        return f' <i>(attached after Answer {f})</i>' if f and i and f != i else ''
-    lis = ''.join(f'<li>{fmt(t)}{note(p)}</li>' for t, p in items)
-    return f'<div class="srcs"><p class="lbl">Sources (full PDFs follow this answer; a source already attached earlier is bookmarked here and points to that copy)</p><ol>{lis}</ol></div>'
+    def li(t, p):
+        if not p: return f'<li>{fmt(t)} <i>(file not found)</i></li>'
+        if ATTACH:
+            f = FIRST.get(str(p))
+            return f'<li>{fmt(t)}' + (f' <i>(attached after Answer {f})</i>' if f and i and f != i else '') + '</li>'
+        d = src_dest(p)
+        return f'<li><a href="{d.as_uri()}">{fmt(t)}</a> <span style="color:#777">— {html.escape(d.name)}</span></li>'
+    lbl = ('Sources (full PDFs follow this answer; a source already attached earlier is bookmarked here and points to that copy)' if ATTACH
+           else f'Sources (PDFs in the folder Sources/{html.escape(S["name"])}/ next to this booklet; titles are links)')
+    return f'<div class="srcs"><p class="lbl">{lbl}</p><ol>{"".join(li(t, p) for t, p in items)}</ol></div>'
 
 first_cites()
 for q in Q: src_items(q)  # warn once about missing files
@@ -268,10 +281,10 @@ if 'key' in pages:
     for i, q in enumerate(Q, 1):
         if q.get('kind') != 'follow-up' and ('k' + str(i)) in pages: toc.append([2, f'A{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['k' + str(i)]])
 # attach source PDFs after each answer (last page of answer i = page holding its [[e{i}]] end marker)
-ends = {}  # answer index -> 1-based page after which its sources go
+ends = {}  # answer index -> 1-based page after which its sources go (only with attach_sources)
 for i, q in enumerate(Q, 1):
     pdfs = [(t, p) for t, p in src_items(q) if p]
-    if pdfs and ('e' + str(i)) in pages: ends[i] = (pages['e' + str(i)], pdfs)
+    if ATTACH and pdfs and ('e' + str(i)) in pages: ends[i] = (pages['e' + str(i)], pdfs)
 nsrc = 0
 if ends:
     N = fitz.open(); newpg = {}; srcpg = {}  # old page -> new page; i -> [(title, new start page)]
@@ -297,5 +310,18 @@ if ends:
     d.close(); d = N; toc = toc2
 d.set_toc(toc)
 tmpf = str(pdf) + '.tmp.pdf'; d.save(tmpf, garbage=3, deflate=True); d.close(); Path(tmpf).replace(pdf)
+ncopied = 0
+if not ATTACH and any(q.get('sources') for q in Q):
+    SRCDIR.mkdir(parents=True, exist_ok=True); idx = []
+    for i, q in enumerate(Q, 1):
+        items = [(t, p) for t, p in src_items(q, quiet=True) if p]
+        if not items: continue
+        idx.append(f'Q{i}. {re.sub(r"[*_]", "", q["q"])}')
+        for t, p in items:
+            d = src_dest(p)
+            if not d.exists(): shutil.copy2(p, d); ncopied += 1
+            idx.append(f'    {d.name}')
+    (SRCDIR / '_Index - which answer cites which source.txt').write_text('\n'.join(idx) + '\n')
+    nsrc = len(list(SRCDIR.glob('*.pdf')))
 print('built', name, f'({len(fitz.open(pdf))} pages; contents + bookmarks; answer key at the back'
-      + (f'; {nsrc} source PDFs attached after their answers' if nsrc else '') + ')')
+      + ((f'; {nsrc} source PDFs attached after their answers' if ATTACH else f'; sources in Sources/{name}/ ({nsrc} PDFs, {ncopied} newly copied)') if nsrc else '') + ')')
