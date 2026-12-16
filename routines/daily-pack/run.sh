@@ -37,14 +37,16 @@ cd "$HOME"
 # Only these tools are allowed; anything else is refused (no prompts in headless mode).
 TOOLS="Bash Read Write Edit Glob Grep Agent WebSearch WebFetch ToolSearch
   mcp__claude_ai_Notion mcp__claude_ai_Gmail mcp__claude_ai_Google_Calendar mcp__claude_ai_TinyFish
-  mcp__career-tools mcp__market-tools"
+  mcp__career-tools mcp__market-tools
+  mcp__claude-in-chrome__tabs_context_mcp mcp__claude-in-chrome__tabs_create_mcp mcp__claude-in-chrome__tabs_close_mcp
+  mcp__claude-in-chrome__navigate mcp__claude-in-chrome__get_page_text"
 # Refresh the resale listings first so the brief can report them (section 8c). Skipped if the tool is not installed.
 [ -x "$HOME/luxury-secondaries/run_daily.sh" ] && bash "$HOME/luxury-secondaries/run_daily.sh" >> "$LOG/$DAY.log" 2>&1 || true
 # Find claude even after the VS Code extension updates (the ~/.local/bin link points at a versioned folder).
 CLAUDE="$(command -v claude 2>/dev/null)"
 [ -x "$CLAUDE" ] || CLAUDE="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)"
 [ -x "$CLAUDE" ] || { echo "$(date): claude binary not found" >&2; exit 127; }
-"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --model claude-sonnet-5-5 \
+"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --chrome --model claude-sonnet-5-5 \
   --allowedTools $TOOLS --disallowedTools "mcp__claude_ai_TinyFish__run_web_automation mcp__claude_ai_TinyFish__run_web_automation_async" \
   >> "$LOG/$DAY.log" 2>&1
 RC=$?
