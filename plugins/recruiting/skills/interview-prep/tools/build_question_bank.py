@@ -105,7 +105,7 @@ def ibvine_beh():
                 difficulty='', firm='', round='', source_set=f'IB Vine Behavioral Set {n}', source_kind='IB Vine Behaviorals', path=f, qnum=i)
 
 
-SKIP_DIRS = ('Resale & Rental Business', 'node_modules', 'startbootstrap', '/.data/', 'Conferences', 'Markets/')
+SKIP_DIRS = ('Resale & Rental Business', 'node_modules', 'startbootstrap', '/.data/', 'Conferences', 'Markets/', '_Earlier Versions')
 qset_names = set()
 
 
