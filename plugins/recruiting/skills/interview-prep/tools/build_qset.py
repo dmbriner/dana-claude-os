@@ -25,7 +25,14 @@ import json, sys, html, subprocess, tempfile, shutil, importlib.util, os, dateti
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / 'ib-vine' / 'tools'
-CSS = (TOOLS / 'booklet.css').read_text()
+CSS = (TOOLS / 'booklet.css').read_text() + '''
+table.fs{border-collapse:collapse;margin:6pt 0 8pt;font-size:9.5pt;border:1pt solid #333;min-width:60%;break-inside:avoid}
+table.fs th{border-bottom:1pt solid #333;padding:3pt 8pt;background:#f2f2f2;font-weight:bold}
+table.fs td{padding:2pt 8pt}table.fs .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.fs .l{text-align:left}
+table.fs tr.tot td{font-weight:bold;border-top:.8pt solid #333}table.fs tr.fsec td{font-style:italic;font-weight:normal;font-size:9.5pt;padding-top:5pt;color:#333;border:none;text-align:left}
+div.formula{border:1pt solid #333;padding:4pt 9pt;margin:5pt 0;display:inline-block;font-family:Georgia,serif;font-style:italic;background:#fafafa}
+figure.chart{margin:6pt 0 10pt;break-inside:avoid}figure.chart img{width:100%;max-width:6.2in;border:.5pt solid #ddd}
+figure.chart figcaption{font-size:8pt;color:#555;margin-top:2pt}'''
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 import re
 
@@ -34,9 +41,56 @@ def fmt(t):
     t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
     return re.sub(r'(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])', r'<i>\1</i>', t)
 
+def _cell(c):
+    c = c.strip(); b = c.startswith('**') and c.endswith('**') and len(c) > 4
+    c = c[2:-2] if b else c
+    num = bool(re.match(r'^[(\-−+$]?[\d,.]+%?\)?$|^[(\-−]?\$[\d,.]+\)?$|^[—–-]$', c.replace(' ', '')))
+    return c, b, num
+
+def fs_table(rows):
+    """Markdown-style '|' rows -> a boxed financial statement. First row = header. A row whose label is wrapped in ** is a
+    total (bold, rule above); a row with only a label is a section heading; '|---|' rows are ignored."""
+    rows = [r for r in rows if not re.match(r'^\s*\|?[\s:|-]+\|?\s*$', r)]
+    cells = [[c for c in r.strip().strip('|').split('|')] for r in rows]
+    h, body = cells[0], cells[1:]
+    o = ['<table class="fs"><thead><tr>' + ''.join(f'<th class="{"l" if i == 0 else "n"}">{fmt(c.strip())}</th>' for i, c in enumerate(h)) + '</tr></thead><tbody>']
+    for r in body:
+        lab, tot, _ = _cell(r[0]); rest = [x for x in r[1:]]
+        if not any(x.strip() for x in rest):
+            o.append(f'<tr class="fsec"><td colspan="{len(h)}">{fmt(lab)}</td></tr>'); continue
+        tds = ''.join(f'<td class="n">{fmt(_cell(x)[0])}</td>' for x in rest)
+        o.append(f'<tr class="{"tot" if tot else ""}"><td class="l">{fmt(lab)}</td>{tds}</tr>')
+    return ''.join(o) + '</tbody></table>'
+
+def figure(path, cap):
+    import base64, mimetypes
+    p = Path(path).expanduser()
+    if not p.is_absolute(): p = Path(globals().get('SETDIR_EARLY', '.')) / p
+    if not p.exists(): return f'<p><i>[missing chart: {html.escape(str(p))}]</i></p>'
+    uri = f'data:{mimetypes.guess_type(str(p))[0] or "image/png"};base64,' + base64.b64encode(p.read_bytes()).decode()
+    return f'<figure class="chart"><img src="{uri}" alt=""><figcaption>{fmt(cap)}</figcaption></figure>'
+
 def paras(t):
+    """Markdown-ish answers. Also: '![caption](chart.png)' on its own line = a chart (path relative to the set JSON);
+    consecutive lines starting with '|' = a boxed financial statement (see fs_table); a line starting with '$$' = a
+    boxed formula ('$$ Tax expense = Taxable income x rate')."""
     out, open_ = [], False
-    for line in t.split('\n'):
+    lines = t.split('\n'); i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.strip().startswith('|'):
+            blk = []
+            while i < len(lines) and lines[i].strip().startswith('|'): blk.append(lines[i]); i += 1
+            if open_: out.append('</ul>'); open_ = False
+            out.append(fs_table(blk)); continue
+        m = re.match(r'^\s*!\[(.*?)\]\((.+?)\)\s*$', line)
+        if m:
+            if open_: out.append('</ul>'); open_ = False
+            out.append(figure(m.group(2), m.group(1))); i += 1; continue
+        if line.strip().startswith('$$'):
+            if open_: out.append('</ul>'); open_ = False
+            out.append(f'<div class="formula">{fmt(line.strip()[2:].strip())}</div>'); i += 1; continue
+        i += 1
         if not line.strip(): continue
         m = re.match(r'^\s*(?:[-•]|\d+[.)])\s+(.*)$', line)
         if m:
@@ -58,6 +112,7 @@ def doc(title, body):
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 S = json.load(open(args[0])); out = Path(args[1])
+SETDIR_EARLY = Path(args[0]).resolve().parent
 theme_name = sys.argv[sys.argv.index('--theme') + 1] if '--theme' in sys.argv else S.get('theme')
 if theme_name in args: args.remove(theme_name)
 theme_name = theme_name or 'house'  # every set gets the themed look; 'house' = Daily palette without a logo
@@ -131,7 +186,7 @@ def contents(pages):
         if q.get('kind') == 'follow-up': continue
         sc = sec_of(q)
         if sc != last:
-            rows.append(f'<tr class="sec"><td colspan="2">{fmt(sc)}</td><td></td></tr>'); last = sc
+            rows.append(f'<tr class="fsec"><td colspan="2">{fmt(sc)}</td><td></td></tr>'); last = sc
         nfu = 0
         for x in Q[i:]:
             if x.get('kind') != 'follow-up': break
@@ -139,8 +194,8 @@ def contents(pages):
         txt = q['q'] if len(q['q']) <= 95 else q['q'][:92].rsplit(' ', 1)[0] + '…'
         fuc = f' <span class="fuc">+{nfu} follow-ups</span>' if nfu else ''
         rows.append(f'<tr><td class="n">Q{i}</td><td>{fmt(txt)}{fuc}</td><td class="p">{pg("q"+str(i))}</td></tr>')
-    rows.append(f'<tr class="sec"><td colspan="2">Answer Key: separate PDF ({html.escape(KEYPDF.name)})</td><td></td></tr>' if SPLIT
-                else f'<tr class="sec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
+    rows.append(f'<tr class="fsec"><td colspan="2">Answer Key: separate PDF ({html.escape(KEYPDF.name)})</td><td></td></tr>' if SPLIT
+                else f'<tr class="fsec"><td colspan="2">Answer Key (concise + comprehensive)</td><td class="p">{pg("key")}</td></tr>')
     ins = ('<p style="margin:0 0 4pt"><b>Instructions:</b> ' + ' '.join(fmt(x) for x in S['instructions']) + '</p>'
            + (f'<p class="hint" style="margin:0 0 8pt">{fmt(S["note"])}</p>' if S['note'] else '')) if NOTEBOOK else ''
     return f'<div class="contents"><h2>Contents</h2>{ins}<table class="ctoc">{"".join(rows)}</table></div>'
