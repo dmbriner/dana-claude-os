@@ -26,9 +26,10 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / 'ib-vine' / 'tools'
 CSS = (TOOLS / 'booklet.css').read_text() + '''
-table.fs{border-collapse:collapse;margin:6pt 0 8pt;font-size:9.5pt;border:1pt solid #333;min-width:60%;break-inside:avoid}
-table.fs th{border-bottom:1pt solid #333;padding:3pt 8pt;background:#f2f2f2;font-weight:bold}
-table.fs td{padding:2pt 8pt}table.fs .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.fs .l{text-align:left}
+table.fs{border-collapse:collapse;margin:6pt 0 8pt;font-size:9pt;border:1pt solid #333;min-width:60%;max-width:100%;break-inside:avoid}
+table.fs th{border-bottom:1pt solid #333;padding:3pt 6pt;background:#f2f2f2;font-weight:bold;white-space:normal;font-size:8.5pt;vertical-align:bottom}
+table.fs td{word-break:normal;overflow-wrap:anywhere}table.fs.wide{font-size:8pt;width:100%}table.fs.wide td.n{white-space:normal}table.fs.wide th,table.fs.wide td{padding:2pt 4pt}img{max-width:100%}table{max-width:100%}p,li,td,th,figcaption{overflow-wrap:anywhere}
+table.fs td{padding:2pt 8pt}table.fs .n{text-align:right;font-variant-numeric:tabular-nums}table.fs td.n{white-space:nowrap}table.fs td.t{text-align:left;white-space:normal}table.fs .l{text-align:left}
 table.fs tr.tot td{font-weight:bold;border-top:.8pt solid #333}table.fs tr.fsec td{font-style:italic;font-weight:normal;font-size:9.5pt;padding-top:5pt;color:#333;border:none;text-align:left}
 div.formula{border:1pt solid #333;padding:4pt 9pt;margin:5pt 0;display:inline-block;font-family:Georgia,serif;font-style:italic;background:#fafafa}
 figure.chart{margin:6pt 0 10pt;break-inside:avoid}figure.chart img{width:100%;max-width:6.2in;border:.5pt solid #ddd}
@@ -53,12 +54,14 @@ def fs_table(rows):
     rows = [r for r in rows if not re.match(r'^\s*\|?[\s:|-]+\|?\s*$', r)]
     cells = [[c for c in r.strip().strip('|').split('|')] for r in rows]
     h, body = cells[0], cells[1:]
-    o = ['<table class="fs"><thead><tr>' + ''.join(f'<th class="{"l" if i == 0 else "n"}">{fmt(c.strip())}</th>' for i, c in enumerate(h)) + '</tr></thead><tbody>']
+    numcol = [i > 0 and sum(_cell(r[i])[2] for r in body if len(r) > i and r[i].strip()) >= max(1, len([r for r in body if len(r) > i and r[i].strip()])) * 0.6
+              for i in range(len(h))]   # a column is numeric when most of its filled cells are numbers
+    o = [f'<table class="fs{" wide" if len(h) > 5 else ""}"><thead><tr>' + ''.join(f'<th class="{"n" if numcol[i] else "l"}">{fmt(c.strip())}</th>' for i, c in enumerate(h)) + '</tr></thead><tbody>']
     for r in body:
         lab, tot, _ = _cell(r[0]); rest = [x for x in r[1:]]
         if not any(x.strip() for x in rest):
             o.append(f'<tr class="fsec"><td colspan="{len(h)}">{fmt(lab)}</td></tr>'); continue
-        tds = ''.join(f'<td class="n">{fmt(_cell(x)[0])}</td>' for x in rest)
+        tds = ''.join(f'<td class="{"n" if (k + 1 < len(numcol) and numcol[k + 1]) or _cell(x)[2] else "t"}">{fmt(_cell(x)[0])}</td>' for k, x in enumerate(rest))
         o.append(f'<tr class="{"tot" if tot else ""}"><td class="l">{fmt(lab)}</td>{tds}</tr>')
     return ''.join(o) + '</tbody></table>'
 
@@ -363,6 +366,7 @@ css_extra = BASE_EXTRA + theme_css(TH) + (COMPACT_CSS + f'.ksec{{color:{TH["acce
 import fitz  # PyMuPDF (pip install --user pymupdf)
 def render(html_text, pdf_path):
     tmp = Path(tempfile.mkdtemp()); hp = tmp / 'set.html'; hp.write_text(html_text)
+    if os.environ.get('KEEP_HTML'): Path(os.environ['KEEP_HTML']).write_text(html_text)
     prof = tempfile.mkdtemp()
     subprocess.run([CHROME, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--no-pdf-header-footer', '--allow-file-access-from-files',
                     f'--print-to-pdf={pdf_path}', hp.as_uri()], stderr=subprocess.DEVNULL,
