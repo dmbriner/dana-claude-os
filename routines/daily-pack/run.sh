@@ -4,6 +4,20 @@
 set -uo pipefail
 CACHE="$HOME/Library/Application Support/dana-daily-pack"
 LOG="$HOME/Library/Logs/daily-pack"; mkdir -p "$LOG"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+# Re-render the prompt from daily-pack.md every run so edits are never silently ignored (Dana, 2026-12-20:
+# the Dec 17-18 quiz changes sat unused for days because install.sh wasn't re-run). If the render fails
+# (launchd may be blocked from private/ in iCloud) and the template is newer than the cache, the run is
+# told to flag it at the top of the email.
+STALE=""
+if /usr/bin/python3 -I "$REPO/routines/render.py" "$REPO/routines/daily-pack/daily-pack.md" > "$CACHE/prompt.new" 2>/dev/null && [ -s "$CACHE/prompt.new" ]; then
+  mv "$CACHE/prompt.new" "$CACHE/prompt.md"; chmod 600 "$CACHE/prompt.md"
+else
+  rm -f "$CACHE/prompt.new"
+  [ "$REPO/routines/daily-pack/daily-pack.md" -nt "$CACHE/prompt.md" ] && STALE="
+
+IMPORTANT: these instructions are an OLD cached copy; daily-pack.md was edited after it and could not be re-rendered. Put this as the FIRST line of the email: 'Pack instructions are out of date: run routines/daily-pack/install.sh.'"
+fi
 DAY="$(TZ=America/New_York date +%F)"
 # Skip if today's pack already has a guide (launchd can fire again after a wake).
 ROOT="$(sed -n 's#.*PACK = `\(.*\)/<YYYY.*#\1#p' "$CACHE/prompt.md" | head -1)"
@@ -46,7 +60,7 @@ TOOLS="Bash Read Write Edit Glob Grep Agent WebSearch WebFetch ToolSearch
 CLAUDE="$(command -v claude 2>/dev/null)"
 [ -x "$CLAUDE" ] || CLAUDE="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)"
 [ -x "$CLAUDE" ] || { echo "$(date): claude binary not found" >&2; exit 127; }
-"$CLAUDE" -p "$(cat "$CACHE/prompt.md")" --chrome --model claude-sonnet-5-5 \
+"$CLAUDE" -p "$(cat "$CACHE/prompt.md")$STALE" --chrome --model claude-sonnet-5-5 \
   --allowedTools $TOOLS --disallowedTools "mcp__claude_ai_TinyFish__run_web_automation mcp__claude_ai_TinyFish__run_web_automation_async" \
   >> "$LOG/$DAY.log" 2>&1
 RC=$?
