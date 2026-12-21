@@ -49,5 +49,25 @@
     "rule": "#A9D3D7",
     "hint": "#2f6066",
     "source": "Logo: invtitle.com header SVG (wordmark + tagline); teal = folder-icons brand color 00808a"
+  },
+  "lvmh": {
+    "logo": null,
+    "accent": "#8A5A24",
+    "ink": "#1B1A17",
+    "tint": "#F6F0E6",
+    "tint2": "#EADDC7",
+    "rule": "#D8C3A0",
+    "hint": "#6B4A22",
+    "source": "LVMH pitch follow-ups: bronze/cream from the pitch deck; no logo file on hand, so none shown"
+  },
+  "citi": {
+    "logo": "citi-logo.svg",
+    "accent": "#003B70",
+    "ink": "#0B1B2E",
+    "tint": "#EAF2FA",
+    "tint2": "#D3E3F3",
+    "rule": "#A9C6E4",
+    "hint": "#2A4E78",
+    "source": "Logo: Wikimedia Commons File:Citi.svg (navy #003b70 wordmark, red #d9261c arc); navy/pale-blue palette from the logo"
   }
 }
