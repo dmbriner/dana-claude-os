@@ -7,14 +7,14 @@ numbered after the last saved set, archives each set's JSON in .data and builds 
 Fewer than 10 left over are kept in .data/leftover.json and used first next time."""
 import json, subprocess, sys, re
 from pathlib import Path
-from common import data_dir, technicals_dir, markets_data_dir, markets_dir, fnv, is_market
+from common import data_dir, technicals_dir, markets_data_dir, markets_dir, fnv, is_market, review_used
 MK = '--markets' in sys.argv
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 D, T = (markets_data_dir(), markets_dir()) if MK else (data_dir(), technicals_dir())
 OTHER = data_dir() if MK else markets_data_dir()
 T.mkdir(parents=True, exist_ok=True)
 sets = sorted(D.glob('set*.json'))
-seen = {fnv(c['question']) for d in (D, OTHER) for f in d.glob('set*.json') for c in json.load(open(f))}
+seen = {fnv(c['question']) for d in (D, OTHER) for f in d.glob('set*.json') for c in json.load(open(f))} | set(review_used())
 n = max([int(re.search(r'\d+', f.stem).group()) for f in sets] or [0]) + 1
 lo = D / 'leftover.json'
 prev = json.load(open(lo)) if lo.exists() else []

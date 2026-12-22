@@ -10,7 +10,7 @@ and the `ibvine` table in question_bank.db (dropped and rewritten each import; s
 Re-run after IB Vine adds questions: new cards are reported, nothing is lost."""
 import json, sqlite3, sys
 from pathlib import Path
-from common import technicals_dir, behaviorals_dir, data_dir, markets_data_dir, fnv
+from common import technicals_dir, behaviorals_dir, data_dir, markets_data_dir, fnv, review_used
 
 OUT = technicals_dir().parent / 'Question Bank' / 'IB Vine Bank'
 OUT.mkdir(parents=True, exist_ok=True)
@@ -45,6 +45,7 @@ def used():
         for f in sorted(d.glob('set*.json')):
             for c in json.load(open(f)):
                 u.setdefault(fnv(c['question']), f'{name} {int(f.stem[3:])}')
+    for k, v in review_used().items(): u.setdefault(k, v)
     return u
 
 

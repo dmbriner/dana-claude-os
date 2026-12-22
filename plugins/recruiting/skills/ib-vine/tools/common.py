@@ -43,3 +43,18 @@ def fnv(q):
     for ch in norm(q).encode():
         h = ((h ^ ch) * 0x01000193) & 0xffffffff
     return format(h, '08x')
+
+def review_dir():
+    """Review sets built from Dana's misses on request (practice-log skill): Technicals/Review Sets/."""
+    return technicals_dir().parent / 'Review Sets'
+
+def review_used():
+    """fingerprint -> review set name, for every question in a review set's JSON (Review Sets/.data/*.json).
+    IB Vine cards used there are skipped by the daily builders, like cards already in a Problem Set."""
+    u = {}
+    d = review_dir() / '.data'
+    for f in sorted(d.glob('*.json')) if d.exists() else []:
+        s = json.load(open(f))
+        for q in s.get('questions', []):
+            u.setdefault(fnv(q.get('ibvine_question') or q['q']), s.get('name', f.stem))
+    return u
