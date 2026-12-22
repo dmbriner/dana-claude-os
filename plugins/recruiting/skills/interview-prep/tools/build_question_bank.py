@@ -122,8 +122,10 @@ qset_names = set()
 
 
 def qsets():
-    for f in glob.glob(str(CF / '**/*.json'), recursive=True):
-        if any(s in f for s in SKIP_DIRS) or os.path.basename(f).startswith('.'):
+    # glob's ** skips hidden folders, so add the review sets' .data JSONs explicitly
+    for f in glob.glob(str(CF / '**/*.json'), recursive=True) + sorted(glob.glob(str(CF / 'Technicals/Review Sets/.data/*.json'))):
+        review = 'Technicals/Review Sets/.data/' in f   # review set JSONs live in .data (practice-log skill)
+        if (not review and any(s in f for s in SKIP_DIRS)) or os.path.basename(f).startswith('.'):
             continue
         try:
             S = json.load(open(f))

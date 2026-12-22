@@ -94,6 +94,8 @@ def cmd_log(path):
         if not i:
             sys.exit(f'{name} has no Q{n}')
         info = lookup(c, i); res = it['result']
+        prev = c.execute('SELECT track FROM scores WHERE id=? AND track IS NOT NULL ORDER BY date LIMIT 1', (i,)).fetchone()
+        if prev: info['track'] = prev[0]   # a repeat keeps the track it was first logged under
         c.execute('DELETE FROM scores WHERE id=? AND date=? AND set_name=? AND qnum=?', (i, date, name, n))
         c.execute('INSERT INTO scores(id,date,score,note,result,track,concept,set_name,qnum) VALUES(?,?,?,?,?,?,?,?,?)',
                   (i, date, 1 if res == 'right' else 0, it.get('note', ''), res, it.get('track') or info['track'],
