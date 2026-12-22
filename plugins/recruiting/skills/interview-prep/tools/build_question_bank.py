@@ -4,6 +4,7 @@ usage: python3 build_question_bank.py            (rescans everything, rewrites t
 
 Sources (all under career_root from private/profile.json):
   - IB Vine technicals   Technicals/IB Vine Problem Sets/.data/setNN.json   (question, chips, answer)
+  - IB Vine markets      Technicals/IB Vine Markets Sets/.data/setNN.json
   - IB Vine behaviorals  Behaviorals/IB Vine Behavioral Sets/.data/setNN.json
   - build_qset sets      any *.json with a "questions" list (Daily Packs, Firms & Organizations, _Up Next)
   - PDF-only booklets    a booklet + "<name> Answer Key.pdf" with no JSON next to it (parsed with pypdf)
@@ -12,7 +13,7 @@ Output: Technicals/Question Bank/
   question_bank.db   SQLite: questions (one row per unique question) + appearances (every set it was in)
   Question Bank.xlsx All sheet + one sheet per category, with filters
   question_bank.csv  same as the All sheet
-Rerun any time; it is idempotent. Practice scores, if any, are kept in the `scores` table across rebuilds.
+Rerun any time; it is idempotent. Practice results (`scores`) and ad hoc questions (`adhoc`) survive rebuilds; see practice_log.py.
 """
 import csv, glob, hashlib, json, os, re, sqlite3, sys
 from pathlib import Path
@@ -97,6 +98,17 @@ def ibvine_tech():
                 source_set=f'Problem Set {n}', source_kind='IB Vine Technicals', path=f, qnum=i)
 
 
+def ibvine_markets():
+    for f in sorted(glob.glob(str(CF / 'Technicals/IB Vine Markets Sets/.data/set*.json'))):
+        n = int(re.search(r'set(\d+)', f).group(1))
+        for i, c in enumerate(json.load(open(f)), 1):
+            ch = c.get('chips', [])
+            firm = next((re.sub(r'^Reported in | Interview$', '', x) for x in ch if x.startswith('Reported in')), '')
+            diff = next((x for x in ch if x in ('Basic', 'Advanced')), '')
+            add(question=c['question'], answer=c.get('answer', ''), tag='Market Knowledge', difficulty=diff, firm=firm, round='',
+                source_set=f'IB Vine Markets Set {n}', source_kind='IB Vine Markets', path=f, qnum=i)
+
+
 def ibvine_beh():
     for f in sorted(glob.glob(str(CF / 'Behaviorals/IB Vine Behavioral Sets/.data/set*.json'))):
         n = int(re.search(r'set(\d+)', f).group(1))
@@ -105,7 +117,7 @@ def ibvine_beh():
                 difficulty='', firm='', round='', source_set=f'IB Vine Behavioral Set {n}', source_kind='IB Vine Behaviorals', path=f, qnum=i)
 
 
-SKIP_DIRS = ('Resale & Rental Business', 'node_modules', 'startbootstrap', '/.data/', 'Conferences', 'Markets/', '_Earlier Versions')
+SKIP_DIRS = ('_Retired', 'Resale & Rental Business', 'node_modules', 'startbootstrap', '/.data/', 'Conferences', 'Markets/', '_Earlier Versions')
 qset_names = set()
 
 
@@ -124,7 +136,7 @@ def qsets():
             continue
         qset_names.add(name)
         firm = 'UVIMCO' if 'UVIMCO' in f else ''
-        kind = 'Firm Prep' if 'Firms & Organizations' in f else ('Up Next' if '_Up Next' in f else 'Daily Pack')
+        kind = 'Firm Prep' if 'Firms & Organizations' in f else ('Up Next' if '_Up Next' in f else ('Review' if 'Review Sets' in f else 'Daily Pack'))
         i = 0
         for q in S['questions']:
             if q.get('key_only'):
@@ -193,7 +205,7 @@ def pdf_only():
 
 # ---- write ---------------------------------------------------------------
 def main():
-    ibvine_tech(); ibvine_beh(); qsets(); pdf_only()
+    ibvine_tech(); ibvine_markets(); ibvine_beh(); qsets(); pdf_only()
     OUT.mkdir(parents=True, exist_ok=True)
     db = OUT / 'question_bank.db'
     con = sqlite3.connect(db)

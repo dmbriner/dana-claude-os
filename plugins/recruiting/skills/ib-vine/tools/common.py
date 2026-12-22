@@ -16,6 +16,20 @@ def technicals_dir():
 def behaviorals_dir():
     return technicals_dir().parents[1] / 'Behaviorals' / 'IB Vine Behavioral Sets'
 
+def markets_dir():
+    """IB Vine 'Market Knowledge' cards, built as 'IB Vine Markets Set N' (Dana, 2026-12-21)."""
+    return technicals_dir().parent / 'IB Vine Markets Sets'
+
+def markets_data_dir():
+    d = markets_dir() / '.data'
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+MARKET_CHIP = 'Market Knowledge'
+
+def is_market(card):
+    return MARKET_CHIP in card.get('chips', [])
+
 def data_dir():
     d = technicals_dir() / '.data'
     d.mkdir(parents=True, exist_ok=True)
