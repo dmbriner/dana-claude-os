@@ -5,9 +5,9 @@ Behaviorals/IB Vine Behavioral Set N.pdf + Answer Key (via interview-prep/tools/
 each set's cards in Behaviorals/.data/setNN.json. Fewer than 5 leftover cards wait in .data/leftover.json."""
 import json, random, subprocess, sys, tempfile
 from pathlib import Path
-from common import technicals_dir, fnv
+from common import technicals_dir, behaviorals_dir, fnv
 
-BEH = technicals_dir().parent / 'Behaviorals'
+BEH = behaviorals_dir()
 DATA = BEH / '.data'; DATA.mkdir(parents=True, exist_ok=True)
 QSET = Path(__file__).resolve().parents[2] / 'interview-prep' / 'tools' / 'build_qset.py'
 PER = 5

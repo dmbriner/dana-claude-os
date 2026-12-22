@@ -18,14 +18,14 @@ Input: a person's name, a Notion People page link, or a LinkedIn URL. If the nam
 - Check **Opportunities** (`notion.opportunities`) for any role Dana has open or applied to at that firm.
 - Dana's background lives in the Notion page "Resume" (search for it) and the **Behaviorals** database. Use these for the "your story" section. Never invent experience.
 
-## 1b. Pull Dana's own files (iCloud "Career & Finance" folder)
+## 1b. Pull Dana's own files (iCloud "Career" folder)
 
 Root: `career_root` in profile.json. Read whatever applies before searching the web:
 
-- `Firms & Businesses/<Firm>/`: Dana's saved research on that firm (PDFs of firm pages, supplementals, earnings decks), plus `Calls/` and `Research/` subfolders where they exist.
+- `Firms & Organizations/<Firm>/`: Dana's saved research on that firm (PDFs of firm pages, supplementals, earnings decks), plus `Calls/` and `Research/` subfolders where they exist.
 - `Markets/`: Dana's market-research library. This includes GS Insights, BlackRock Investment Institute, KKR Insights, Bank of America Institute, JPM Eye on the Market, Federal Reserve Board, Deutsche Bank Corporate Bank, and `2026/` by month. Use the most recent pieces that touch the person's market, and cite them by file name. These are "Dana's sources": connect them to the person's group wherever they fit.
-- `Recruitment/Networking/`: guides such as IB_Networking_Bible.pdf and Email+Guide+for+IB+Recruitment.pdf. Use them for etiquette, question style, and follow-up norms.
-- `Recruitment/Investment Banking/Claude Notes/`: Dana's technical and fit notes. Use them to suggest which technicals to brush up on for that group.
+- `Networking/`: guides such as IB_Networking_Bible.pdf and Email+Guide+for+IB+Recruitment.pdf. Use them for etiquette, question style, and follow-up norms.
+- `Technicals/Guides/Claude Notes/`: Dana's technical and fit notes. Use them to suggest which technicals to brush up on for that group.
 
 Files may be iCloud placeholders. If a file can't be read, skip it and say so.
 
@@ -67,7 +67,7 @@ Insert at the TOP of their People page a section titled `## Coffee Chat Prep –
 - **Avoid:** anything not to bring up, like questions answered on the firm's website, or topics that are confidential or sensitive.
 - **Sources:** links to every page used.
 
-Also save a copy as a Word file at `<career_root>/Firms & Businesses/<Firm>/Calls/<Person> – Coffee Chat Prep <YYYY-MM-DD>.docx`. Create the folders if needed. To make it, write an HTML file in the scratchpad, then run `textutil -convert docx -output <path> <html>`.
+Also save a copy as a Word file at `<career_root>/Firms & Organizations/<Firm>/Calls/<Person> – Coffee Chat Prep <YYYY-MM-DD>.docx`. Create the folders if needed. To make it, write an HTML file in the scratchpad, then run `textutil -convert docx -output <path> <html>`.
 
 Update the person's properties if new facts were found (Role & About, Location, Level, Type). Change only fields that are empty or clearly wrong, and never overwrite Dana's notes.
 

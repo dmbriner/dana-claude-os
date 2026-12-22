@@ -11,7 +11,10 @@ def repo_root():
 
 def technicals_dir():
     prof = json.load(open(repo_root() / 'private' / 'profile.json'))
-    return Path(os.path.expanduser(prof['career_root'])) / 'Platforms' / 'IB Vine' / 'Technicals'
+    return Path(os.path.expanduser(prof['career_root'])) / 'Technicals' / 'IB Vine Problem Sets'
+
+def behaviorals_dir():
+    return technicals_dir().parents[1] / 'Behaviorals' / 'IB Vine Behavioral Sets'
 
 def data_dir():
     d = technicals_dir() / '.data'

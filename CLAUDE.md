@@ -14,11 +14,11 @@ Check this table before doing a task by hand.
 | Look up a person or their deals; where to search (Krugman Insights, BrokerCheck, EDGAR…) | `research-sources` skill | recruiting |
 | Deep dive on a firm, person, panel, or deal: interactive dossier + Notion + Word + email (/deep-dive) | `deep-dive` skill → `person-`, `firm-`, `deal-`, `market-researcher`, then `interview-coach` + `fact-checker` agents | recruiting |
 | Firm research: one exhaustive linked HTML on a firm + group (business model, how groups work together, who originates, deals, people, every assumption), from the firm's source folder (/firm-research) | `firm-research` skill → `firm-`, `deal-`, `person-researcher` agents | recruiting |
-| Daily markets pack for NotebookLM (markets only, plus a Brand Watch section that reads and updates `Career & Finance/Resale & Rental Business/06 Brand Watch/Brand Watch.xlsx`): brief + every source as a clean PDF + podcast guide, built at 6am on the Mac; short email (rebuild by hand: `routines/daily-pack/run.sh --force`) | `routines/daily-pack` (launchd `com.dana.daily-pack`) | routines |
+| Daily markets pack for NotebookLM (markets only, plus a Brand Watch section that reads and updates `Career/Resale & Rental Business/06 Brand Watch/Brand Watch.xlsx`): brief + every source as a clean PDF + podcast guide, built at 6am on the Mac; short email (rebuild by hand: `routines/daily-pack/run.sh --force`) | `routines/daily-pack` (launchd `com.dana.daily-pack`) | routines |
 | Daily TheRealReal check in Dana's logged-in Chrome: reads the "Secondaries: …" saved searches newest first, captures new listings word for word, rechecks every tracked listing (price / sold / removed), imports into lux2nd and rebuilds `Resale Tracker.xlsx`; 5:30 AM, read-only, 250-page cap, stops at any bot check (run by hand: `routines/trr-check/run.sh --force`) | `routines/trr-check` (launchd `com.dana.trr-check`) + `~/luxury-secondaries/tools/trr_capture` | routines |
 | Pull a firm's primary sources into one folder as PDFs: 10-Ks, 10-Qs, earnings releases, proxies, press releases, reports, Form ADV, careers pages, any web page → PDF (/source-pack) | `source-pack` skill | recruiting |
 | Interview prep: firm, deals, technicals, behaviorals, mock interview | `interview-prep` skill | recruiting |
-| Question Bank: every question from every problem set (IB Vine, Daily Pack practice, firm prep) deduped into one local SQLite + Excel database, sorted by category (`Career & Finance/Recruitment/Question Bank/`; rebuild: `python3 plugins/recruiting/skills/interview-prep/tools/build_question_bank.py`) | `interview-prep` tools | recruiting |
+| Question Bank: every question from every problem set (IB Vine, Daily Pack practice, firm prep) deduped into one local SQLite + Excel database, sorted by category (`Career/Technicals/Question Bank/`; rebuild: `python3 plugins/recruiting/skills/interview-prep/tools/build_question_bank.py`) | `interview-prep` tools | recruiting |
 | IB Vine flashcards → "Problem Set N" PDFs of 10 randomized technicals, plus 5-question "IB Vine Behavioral Set N" booklets (/ib-vine, /ib-vine behavioral), no repeats; one of each rides in the Daily Pack | `ib-vine` skill | recruiting |
 | Event email → Career & Finance calendar | `add-event` skill | recruiting |
 | Networking / cold outreach email draft (Kenan-Flagler Mail) | `outreach-email` skill | recruiting |
@@ -44,7 +44,7 @@ Check this table before doing a task by hand.
 
 ## Shared brain
 
-All skills read the same private context, so none of them starts cold. It lives in `private/` at the repo root: `profile.json` (Notion IDs, calendar IDs, paths), `story.md` (background and talking points), and the email voice and learned-edits files. `private/` is git-ignored and actually lives in iCloud (`Personal Admin/Claude/Assistant Private`). See `docs/BRAIN.md`.
+All skills read the same private context, so none of them starts cold. It lives in `private/` at the repo root: `profile.json` (Notion IDs, calendar IDs, paths), `story.md` (background and talking points), and the email voice and learned-edits files. `private/` is git-ignored and actually lives in iCloud (`Personal/Claude/Assistant Private`). See `docs/BRAIN.md`.
 
 ## Rules for changing this repo
 

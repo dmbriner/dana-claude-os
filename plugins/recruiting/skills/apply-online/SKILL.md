@@ -11,11 +11,11 @@ Paths are relative to the repo root (this file is `plugins/recruiting/skills/app
 - `private/application-answers.md`: every standard answer (contact, eligibility, education, work history), school-picker quirks, and the list of fields that are always Dana's call. **If a form asks something not in this file, ask Dana (AskUserQuestion, batched), then append the answer under "Learned answers".**
 **Re-read `application-answers.md` immediately before each form, and again before asking Dana anything.** Other sessions append answers during the day (for example conflict-of-interest and family disclosures), so a copy read earlier in the session can be out of date.
 - `private/profile.json`: `career_root` and Notion IDs.
-- The packet: `<career_root>/Firms & Businesses/<Firm>/Applications/<Role>/` should hold the tailored resume (.pdf and .docx) and cover letter. If it's missing, run the `cover-letter` skill first.
+- The packet: `<career_root>/Firms & Organizations/<Firm>/Applications/<Role>/` should hold the tailored resume (.pdf and .docx) and cover letter. If it's missing, run the `cover-letter` skill first.
 - The Notion Opportunities row for the role (check whether it's already Submitted, so nothing gets applied to twice).
 
 ## 1. Check the resume before uploading
-Follow the resume rules in memory (`resume-full-page`): one page, filled to the bottom, matching the Fidelity 11-16-26 layout (10.5 pt, about 1.2 line spacing), with no line holding only one or two words. Export with Word through AppleScript and render to PNG to check. If you change it, back up the old file to `Core Assets/Resumes/Versions` first.
+Follow the resume rules in memory (`resume-full-page`): one page, filled to the bottom, matching the Fidelity 11-16-26 layout (10.5 pt, about 1.2 line spacing), with no line holding only one or two words. Export with Word through AppleScript and render to PNG to check. If you change it, back up the old file to `Resumes & Cover Letters/Resumes/Versions` first.
 
 ## 2. Browser rules (learned the hard way on Workday)
 - Open a new tab, decline non-essential cookies, then use the posting's **Apply** button.

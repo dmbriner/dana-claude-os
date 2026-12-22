@@ -3,12 +3,12 @@
 usage: python3 build_question_bank.py            (rescans everything, rewrites the bank)
 
 Sources (all under career_root from private/profile.json):
-  - IB Vine technicals   Platforms/IB Vine/Technicals/.data/setNN.json   (question, chips, answer)
-  - IB Vine behaviorals  Platforms/IB Vine/Behaviorals/.data/setNN.json
-  - build_qset sets      any *.json with a "questions" list (Daily Packs, Firms & Businesses, _Up Next)
+  - IB Vine technicals   Technicals/IB Vine Problem Sets/.data/setNN.json   (question, chips, answer)
+  - IB Vine behaviorals  Behaviorals/IB Vine Behavioral Sets/.data/setNN.json
+  - build_qset sets      any *.json with a "questions" list (Daily Packs, Firms & Organizations, _Up Next)
   - PDF-only booklets    a booklet + "<name> Answer Key.pdf" with no JSON next to it (parsed with pypdf)
 
-Output: Recruitment/Question Bank/
+Output: Technicals/Question Bank/
   question_bank.db   SQLite: questions (one row per unique question) + appearances (every set it was in)
   Question Bank.xlsx All sheet + one sheet per category, with filters
   question_bank.csv  same as the All sheet
@@ -27,7 +27,7 @@ def repo_root():
 
 
 CF = Path(os.path.expanduser(json.load(open(repo_root() / 'private' / 'profile.json'))['career_root']))
-OUT = CF / 'Recruitment' / 'Question Bank'
+OUT = CF / 'Technicals' / 'Question Bank'
 
 # ---- categorization -------------------------------------------------------
 CATS = [  # (category, regex on tag/chips/source, regex on question text) — first match wins
@@ -84,7 +84,7 @@ def add(**k):
 
 
 def ibvine_tech():
-    for f in sorted(glob.glob(str(CF / 'Platforms/IB Vine/Technicals/.data/set*.json'))):
+    for f in sorted(glob.glob(str(CF / 'Technicals/IB Vine Problem Sets/.data/set*.json'))):
         n = int(re.search(r'set(\d+)', f).group(1))
         for i, c in enumerate(json.load(open(f)), 1):
             ch = c.get('chips', [])
@@ -98,7 +98,7 @@ def ibvine_tech():
 
 
 def ibvine_beh():
-    for f in sorted(glob.glob(str(CF / 'Platforms/IB Vine/Behaviorals/.data/set*.json'))):
+    for f in sorted(glob.glob(str(CF / 'Behaviorals/IB Vine Behavioral Sets/.data/set*.json'))):
         n = int(re.search(r'set(\d+)', f).group(1))
         for i, c in enumerate(json.load(open(f)), 1):
             add(question=c['question'], answer=c.get('answer', ''), tag='Behavioral · ' + ', '.join(c.get('chips', [])),
@@ -124,7 +124,7 @@ def qsets():
             continue
         qset_names.add(name)
         firm = 'UVIMCO' if 'UVIMCO' in f else ''
-        kind = 'Firm Prep' if 'Firms & Businesses' in f else ('Up Next' if '_Up Next' in f else 'Daily Pack')
+        kind = 'Firm Prep' if 'Firms & Organizations' in f else ('Up Next' if '_Up Next' in f else 'Daily Pack')
         i = 0
         for q in S['questions']:
             if q.get('key_only'):
@@ -188,7 +188,7 @@ def pdf_only():
                 q = m.group(1) if m else flat[:200]
                 ans = flat[len(q):].strip()
             add(question=q, answer=ans, tag=tag, difficulty='', firm=firm, round='', source_set=name2,
-                source_kind='Firm Prep (PDF)' if 'Firms & Businesses' in key else 'Practice (PDF)', path=key, qnum=n)
+                source_kind='Firm Prep (PDF)' if 'Firms & Organizations' in key else 'Practice (PDF)', path=key, qnum=n)
 
 
 # ---- write ---------------------------------------------------------------

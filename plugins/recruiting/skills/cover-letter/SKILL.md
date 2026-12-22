@@ -44,12 +44,12 @@ Plain, specific sentences. No invented facts. Follow every rule in `story.md`.
 - Start from `base_resume` in `profile.json` (check for a newer file by modified date).
 - Write a spec `{"replace": {"<bullet prefix>": "new text" | null}, "drop_sections": ["<heading>"], "add_after": {"<bullet prefix>": ["new bullet"]}}` and run `python3 -I plugins/recruiting/skills/cover-letter/tailor_resume.py base.docx spec.json out.docx`. It warns about any prefix it didn't match.
 - Rewrite bullets around the role using only true facts; follow the per-sector rules in `story.md`.
-- Export to PDF, confirm 1 page, and save as `<Last> <First>_Resume_<Firm> <YYYY>` (.docx and .pdf) in the application folder, plus a copy in `<career_root>/Core Assets/Resumes`.
+- Export to PDF, confirm 1 page, and save as `<Last> <First>_Resume_<Firm> <YYYY>` (.docx and .pdf) in the application folder, plus a copy in `<career_root>/Resumes & Cover Letters/Resumes`.
 
 ## 4. File the packet
-- Folder: `<career_root>/Firms & Businesses/<Firm>/Applications/<Short Firm> <Program> Summer <YYYY>/`.
+- Folder: `<career_root>/Firms & Organizations/<Firm>/Applications/<Short Firm> <Program> Summer <YYYY>/`.
 - Put in: the letter (.docx and .pdf), the tailored resume (.docx and .pdf), the transcript if requested, any answer docs trimmed to the character limit (count them), and a note of anything still missing.
-- Copy the letter .docx to `<career_root>/Core Assets/Cover Letters/Versions/<Firm – Program>/`.
+- Copy the letter .docx to `<career_root>/Resumes & Cover Letters/Cover Letters/Versions/<Firm – Program>/`.
 
 ## 5. Log it in Notion
 In the Opportunities row: URL = posting; Stage = In progress; Priority if relevant. Add a "Links" section with the posting and the folder path. Create the row if missing, linked to the Firms row.

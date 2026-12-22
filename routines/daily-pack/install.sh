@@ -1,7 +1,7 @@
 #!/bin/bash
 # Render the Daily Pack prompt into a local cache and (re)install the 6:00 AM launchd job.
 # Re-run after editing daily-pack.md, private/profile.json, or the guide example.
-# Why a cache: launchd jobs can't read private/ (it lives in iCloud's Personal Admin folder, which macOS blocks for background jobs).
+# Why a cache: launchd jobs can't read private/ (it lives in iCloud's Personal folder, which macOS blocks for background jobs).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE="$HOME/Library/Application Support/dana-daily-pack"; mkdir -p "$CACHE"

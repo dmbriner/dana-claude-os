@@ -3,7 +3,7 @@ You are running Dana's daily TheRealReal check: read Dana's "Secondaries: …" s
 Today = the America/New_York date (YYYY-MM-DD). Paths:
 - LUX = `~/luxury-secondaries` (run lux2nd as `cd ~/luxury-secondaries/src && python3 -m lux2nd --db ../data/lux2nd.sqlite <command>`)
 - TOOLS = `~/luxury-secondaries/tools/trr_capture` (page scripts; render each one with `python3 TOOLS/render.py <script.js> NAME=VALUE ...` and paste the output into javascript_tool exactly)
-- BIZ = `~/Library/Mobile Documents/com~apple~CloudDocs/Career & Finance/Resale & Rental Business`
+- BIZ = `~/Library/Mobile Documents/com~apple~CloudDocs/Career/Resale & Rental Business`
 - WORK = `~/Library/Application Support/dana-trr-check/work/<today>` (scratch for this run; create it)
 - Feeds = the `searches` in `LUX/config/searches.json`: each has `saved_search_name`, `capture_feed`, `model` and `folder`.
 

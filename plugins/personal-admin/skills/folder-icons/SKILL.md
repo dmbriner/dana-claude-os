@@ -5,7 +5,7 @@ description: Give a folder a custom Finder icon in Dana's house style, a macOS f
 
 # Folder icons
 
-House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/Institutions/` (and their key subfolders, e.g. `UNC/Kenan-Flagler`) uses the same macOS folder shape, filled with the brand color, with the organization's **real logo from the internet in white**, centered slightly below middle and fit to the same box (600×250 of a 1024 canvas). Dana asked for real pulled logos, not letters. Use a white Didot monogram (`make_icon.js ... text`) only when no usable logo exists or Dana's own project has none (e.g. Resale & Rental "R&R"). Small sites often serve their mark from a second domain or the App Store (`itunes.apple.com/lookup?id=<app id>` → artworkUrl512).
+House style: every folder in `<career_root>/Firms & Organizations/` and `Academics/Institutions/` (and their key subfolders, e.g. `UNC/Kenan-Flagler Undergraduate Business Program`) uses the same macOS folder shape, filled with the brand color, with the organization's **real logo from the internet in white**, centered slightly below middle and fit to the same box (600×250 of a 1024 canvas). Dana asked for real pulled logos, not letters. Use a white Didot monogram (`make_icon.js ... text`) only when no usable logo exists or Dana's own project has none (e.g. Resale & Rental "R&R"). Small sites often serve their mark from a second domain or the App Store (`itunes.apple.com/lookup?id=<app id>` → artworkUrl512).
 
 `firms.tsv` lists every folder done so far: name, brand hex, and `logo` or `text:<monogram>`.
 
@@ -27,10 +27,10 @@ House style: every folder in `<career_root>/Firms & Businesses/` and `Academics/
 
 ## Aliases
 
-Rule: the real folder lives with its institution or firm (UNC clubs live in `Academics/Institutions/UNC/Clubs & Organizations/`); aliases are the shortcuts. Student-club logos: Heel Life API `https://heellife.unc.edu/api/discovery/search/organizations?top=6&query=<name>` → `ProfilePicture` → `https://se-images.campuslabs.com/clink/images/<ProfilePicture>?preset=large-sq`, or the club's own slide-deck master images.
+Rule: the real folder lives with its institution or firm (UNC clubs live in `Academics/Institutions/UNC/`); aliases are the shortcuts. Student-club logos: Heel Life API `https://heellife.unc.edu/api/discovery/search/organizations?top=6&query=<name>` → `ProfilePicture` → `https://se-images.campuslabs.com/clink/images/<ProfilePicture>?preset=large-sq`, or the club's own slide-deck master images.
 
 
-Dana keeps styled aliases for folders she opens a lot: Desktop (UNC, Phillips Exeter, Investors Title, Pacific Avenue Capital Partners, Alpha Phi), `Career & Finance/Finance Clubs/` (UNC finance clubs), `Involvement/Alpha Phi`, `Academics/UNC`, `Academics/CFCC`, and `Career & Finance/Work History/` (one alias per past employer). Make one with Finder, then give it the same icon (Finder adds the arrow badge):
+Dana keeps styled aliases for folders she opens a lot: Desktop (UNC, Phillips Exeter, Investors Title, Pacific Avenue Capital Partners, Alpha Phi, Carolina Capital Advisory Group, Traders At Carolina, IB Vine), `Academics/UNC` and `Academics/CFCC`. (The `Finance Clubs`, `Work History` and `Involvement` aliases were retired in the 2026-12-21 reorg.) Make one with Finder, then give it the same icon (Finder adds the arrow badge):
 
 ```
 osascript -e 'tell application "Finder" to set a to make new alias file at (POSIX file "<where>" as alias) to (POSIX file "<target folder>" as alias)' -e 'tell application "Finder" to set name of a to "<name>"'

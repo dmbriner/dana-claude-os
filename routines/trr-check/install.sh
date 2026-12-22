@@ -1,7 +1,7 @@
 #!/bin/bash
 # Render the TRR check prompt into a local cache and (re)install the 5:30 AM launchd job com.dana.trr-check.
 # Re-run after editing trr-check.md or private/profile.json. Dana runs this herself.
-# Why a cache: launchd jobs can't read private/ (iCloud's Personal Admin folder is blocked for background jobs).
+# Why a cache: launchd jobs can't read private/ (iCloud's Personal folder is blocked for background jobs).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE="$HOME/Library/Application Support/dana-trr-check"; mkdir -p "$CACHE"
@@ -15,6 +15,7 @@ cat > "$PLIST" <<PL
   <key>Label</key><string>com.dana.trr-check</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$REPO/routines/trr-check/run.sh</string></array>
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>5</integer><key>Minute</key><integer>30</integer></dict>
+  <key>StartInterval</key><integer>1800</integer>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string></dict>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/trr-check/launchd-error.log</string>
 </dict></plist>
