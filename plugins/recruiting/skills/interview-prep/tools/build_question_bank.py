@@ -123,8 +123,8 @@ qset_names = set()
 
 def qsets():
     # glob's ** skips hidden folders, so add the review sets' .data JSONs explicitly
-    for f in glob.glob(str(CF / '**/*.json'), recursive=True) + sorted(glob.glob(str(CF / 'Technicals/Review Sets/.data/*.json'))):
-        review = 'Technicals/Review Sets/.data/' in f   # review set JSONs live in .data (practice-log skill)
+    for f in glob.glob(str(CF / '**/*.json'), recursive=True) + sorted(glob.glob(str(CF / 'Technicals/Review Sets/.data/*.json'))) + sorted(glob.glob(str(CF / 'Technicals/Problem Sets/.data/*.json'))):
+        review = 'Technicals/Review Sets/.data/' in f or 'Technicals/Problem Sets/.data/' in f   # review set JSONs live in .data (practice-log skill)
         if (not review and any(s in f for s in SKIP_DIRS)) or os.path.basename(f).startswith('.'):
             continue
         try:
@@ -138,7 +138,7 @@ def qsets():
             continue
         qset_names.add(name)
         firm = 'UVIMCO' if 'UVIMCO' in f else ''
-        kind = 'Firm Prep' if 'Firms & Organizations' in f else ('Up Next' if '_Up Next' in f else ('Review' if 'Review Sets' in f else 'Daily Pack'))
+        kind = 'Firm Prep' if 'Firms & Organizations' in f else ('Up Next' if '_Up Next' in f else ('Review' if 'Review Sets' in f else ('Problem Set' if 'Technicals/Problem Sets/' in f else 'Daily Pack')))
         i = 0
         for q in S['questions']:
             if q.get('key_only'):

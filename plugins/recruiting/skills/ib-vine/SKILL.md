@@ -1,9 +1,11 @@
 ---
 name: ib-vine
-description: Turn IB Vine questions (ibvine.io/practice, all ~2,500 saved locally in the IB Vine Bank) into printable sets with the answer key at the back, never repeating a question Dana already has. Three kinds, one of each in every Daily Pack - "Problem Set N" (10 technicals), "IB Vine Markets Set N" (10 Market Knowledge questions) and "IB Vine Behavioral Set N" (5). Use when Dana says "make more IB Vine problem sets", "more markets sets", "more behavioral sets", "update the IB Vine bank", or runs /ib-vine [technical|markets|behavioral] [count].
+description: Keep the local IB Vine Bank (ibvine.io/practice, all ~2,520 questions saved in Career/Technicals/Question Bank/IB Vine Bank/) up to date, and (legacy) print standalone IB Vine sets. Since Dec 22, 2026 Dana's Problem Sets are built on demand by the practice-log skill (next_set.py) from this bank, not prebuilt into the Daily Pack. Use when Dana says "update the IB Vine bank", "check IB Vine for new questions", or explicitly asks for a pure IB Vine set (/ib-vine [technical|markets|behavioral] [count]).
 ---
 
 # IB Vine problem sets
+
+> **Since Dec 22, 2026:** Dana's sets are built on demand by the `practice-log` skill (`interview-prep/tools/next_set.py`: 6 technical / 2 markets / 2 behavioral, spaced repetition + new questions by priority) into `Career/Technicals/Problem Sets/`. The Daily Pack no longer carries sets, and the unused prebuilt sets were moved to `Career/Technicals/_Retired Prebuilt Sets (2026-12-22)/`. This skill's main job now is refreshing the bank (section "The local bank" below; if the question chunk's file name/hash is unchanged since the last import, nothing was added). Only build standalone IB Vine sets below if Dana explicitly asks for one.
 
 Output goes to `<career_root>/Technicals/IB Vine Problem Sets/Problem Set N.pdf` (`career_root` is in `private/profile.json`). Every saved set's raw cards are archived in the hidden `Technicals/.data/setNN.json`; that archive is the no-repeat list. Numbering continues after the highest saved set. Sets waiting in `Technicals/` are the stock for the Daily Pack: each morning `routines/daily-pack` moves the lowest-numbered set and its answer key into that day's `Practice/` folder (Dec 6 pack = Set 1). So a missing PDF in `Technicals/` is normal; numbering comes from `.data`. Default is 10 sets unless Dana gives a count; she said "just keep clicking", so don't stop to check in between sets.
 

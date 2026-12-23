@@ -89,6 +89,11 @@ def cmd_log(path):
     if name and not qs and R.get('items'):
         sys.exit(f'set "{name}" is not in the Question Bank: run build_question_bank.py first, or check the name')
     done, out = set(), []
+    set_tracks = {}
+    for f in (OUT / '..' / 'Problem Sets' / '.data').glob('*.json'):
+        S = json.load(open(f))
+        if S.get('name') == name:
+            set_tracks[name] = {k + 1: q.get('track') for k, q in enumerate(q for q in S['questions'] if not q.get('key_only')) if q.get('track')}
     for it in R.get('items', []):
         n = int(it['q']); i = qs.get(n)
         if not i:
@@ -96,6 +101,7 @@ def cmd_log(path):
         info = lookup(c, i); res = it['result']
         prev = c.execute('SELECT track FROM scores WHERE id=? AND track IS NOT NULL ORDER BY date LIMIT 1', (i,)).fetchone()
         if prev: info['track'] = prev[0]   # a repeat keeps the track it was first logged under
+        elif name in set_tracks: info['track'] = set_tracks[name].get(n, info['track'])   # new-style sets record each question's track
         c.execute('DELETE FROM scores WHERE id=? AND date=? AND set_name=? AND qnum=?', (i, date, name, n))
         c.execute('INSERT INTO scores(id,date,score,note,result,track,concept,set_name,qnum) VALUES(?,?,?,?,?,?,?,?,?)',
                   (i, date, 1 if res == 'right' else 0, it.get('note', ''), res, it.get('track') or info['track'],
