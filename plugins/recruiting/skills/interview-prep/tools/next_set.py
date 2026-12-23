@@ -80,12 +80,17 @@ TECH_STAPLES = (r'walk me through (a|the) dcf|walk me through (the )?(3|three) (
                 r'enterprise value (vs|and|versus) equity value|difference between (enterprise|equity) value|walk me through an? lbo|'
                 r'walk me through a merger model|accretive or dilutive|what is wacc|how do you calculate wacc|'
                 r'(3|three) (main |major )?valuation (methods|methodologies)|how do you value a company|depreciation (goes|increases) (up )?by \$?10|'
-                r'unlevered free cash flow|terminal value')
+                r'how do you calculate (unlevered )?free cash flow')
 CORE = {'Accounting', 'Enterprise & Equity Value', 'Valuation', 'DCF', 'Merger Model (M&A)', 'Leveraged Buyouts (LBOs)'}
 TIER2 = {'Restructuring / Distressed M&A', 'Finance Brain Teasers', 'General Brain Teasers', 'Debt Capital Markets (DCM)',
          'Equity Capital Markets (ECM)', 'Leveraged Finance', 'Market Knowledge', 'Behavioral', 'Background & Fit',
          'Team & Leadership', 'Work Ethic & Commitment', 'Conflict & Difficult Situations', 'Strengths, Weaknesses & Feedback',
          'Career Vision & Future', 'General Banking Knowledge'}
+
+
+def is_staple(k):
+    """A canonical must-know: short, plain wording (long case questions that merely mention 'accretive or dilutive' don't count)."""
+    return len(k['question']) <= 110 and bool(re.search(TECH_STAPLES, k['question'], re.I))
 
 
 def tech_type(q):
@@ -134,7 +139,8 @@ def asked_by(cards, V, th=0.6):
         for w, x in v.items():
             if len(inv[w]) > 200: continue
             for j in inv[w]: sc[j] += x * V[j].get(w, 0)
-        banks = {cards[j]['bank'] for j, s in sc.items() if s >= th and cards[j]['track'] == cards[i]['track']} | {cards[i]['bank']}
+        near = [j for j, s in sc.items() if s >= th and cards[j]['track'] == cards[i]['track']] + [i]
+        banks = {cards[j]['bank'] if cards[j]['source'] == 'IB Vine' else 'guide:' + cards[j]['source'] for j in near}   # each prep guide counts like a bank
         out.append(len(banks - {'', 'Unspecified', None}))
     return out
 
@@ -243,7 +249,8 @@ def plan(args):
         tr = k['track']; s = 0.0
         if tr == 'technical':
             s += 3 * freq.get((tr, qtype(k)), 0)
-            s += 2.5 if re.search(TECH_STAPLES, k['question'], re.I) else 0
+            staple = is_staple(k)
+            s += 8 if staple else 0   # foundational must-knows outrank everything (with the difficulty bonus they'd miss)
             s += 2 if k['topic'] in CORE else (0.3 if k['topic'] in TIER2 else -2.5)
             seen_t = topic_seen[k['topic']]
             s += (0.8 if k.get('difficulty') == 'Advanced' else 0) if seen_t else (0.8 if k.get('difficulty') == 'Basic' else 0)
@@ -260,19 +267,26 @@ def plan(args):
             s += 0.5 if k.get('difficulty') == 'Basic' else 0
         s += 1.2 * math.log1p(k.get('asked_by', 0))
         s += 0.4 if k['source'] != 'IB Vine' else 0
-        s += 3 if (k.get('bank') in firms or k['topic'] in groups) else 0
+        s += (1 if tr == 'behavioral' else 1.5) if (k.get('bank') in firms or k['topic'] in groups) else 0   # don't let a boost jump the must-know order
         return s + rnd.random() * 0.6
 
+    if '--debug' in args:
+        for k in cards:
+            if k['track'] == 'technical' and re.search(TECH_STAPLES, k['question'], re.I) and k['source'] != 'IB Vine':
+                print(f'  staple fresh={fresh(k)} logged={k["qid"] in logged} norm={norm(k["question"]) in logged_norm} {score(k):5.2f} {k["question"][:50]!r}')
     for tr, n in MIX.items():
         have = sum(p['track'] == tr for p in picked)
-        types_now = Counter(qtype(p['card']) for p in picked if p['track'] == tr)
+        types_now = Counter(qtype(p['card']) for p in picked if p['track'] == tr); staples_now = 0
         ranked = sorted(((score(k), k) for k in cards if k['track'] == tr and fresh(k)), key=lambda x: -x[0])
         if '--debug' in args:
-            for s_, k in ranked[:12]: print(f'  [{tr}] {s_:5.2f} {qtype(k)[:24]:24s} {k.get("difficulty",""):8s} ab={k.get("asked_by")} {k["question"][:70]!r}')
+            for s_, k in ranked[:12] + [x for x in ranked if x[1]['source'] != 'IB Vine'][:4]: print(f'  [{tr}] {s_:5.2f} {qtype(k)[:24]:24s} {k.get("difficulty",""):8s} ab={k.get("asked_by")} {k["question"][:70]!r}')
         for _, k in ranked:
             if have >= n: break
             t = qtype(k)
             if types_now[t] >= (2 if tr == 'technical' else 1): continue   # spread types within a set
+            if tr == 'technical' and is_staple(k):
+                if staples_now: continue                                      # at most 1 staple per set, so the rest stay Advanced
+                staples_now += 1
             take(k, 'new', '', tr); have += 1; types_now[t] += 1
 
     order = {'technical': 0, 'markets': 1, 'behavioral': 2}
@@ -285,7 +299,7 @@ def plan(args):
     for p in picked:
         k = p['card']
         if p['kind'] == 'new':
-            who = f"reported at {k['asked_by']} bank{'s' if k['asked_by'] != 1 else ''}" if k.get('asked_by') else (k.get('source', '') if k['source'] != 'IB Vine' else 'IB Vine')
+            who = f"asked in {k['asked_by']} source{'s' if k['asked_by'] != 1 else ''} (banks + guides)" if k.get('asked_by') else k.get('source', 'IB Vine')
             p['hint'] = f"New · {qtype(k)} · {k.get('difficulty') or '—'} · {who}"
         src = k['source'] + (f", {k['section']} p. {k['page']}" if k.get('page') else '')
         Q.append({'q': k['question'], 'tag': f"{label[p['track']]} · {k.get('topic') or qtype(k)}", 'level': k.get('difficulty', ''),
