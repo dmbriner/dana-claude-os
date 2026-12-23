@@ -5,6 +5,9 @@ usage:
   next_set.py plan  [--firm Citi] [--group "Industrials Group"] [--seed N]   -> writes the set JSON, prints the plan
   next_set.py build "<set json>"                                            -> checks concise answers, builds the PDF, rebuilds the Question Bank
   next_set.py freq                                                          -> question-type frequency table (what gets asked most)
+  next_set.py followup "<Dana's question>" [--set "Problem Set 18"]          -> show the bank cards that best answer it
+  next_set.py followup "<Dana's question>" --qid ID [--qid ID] [--set S]    -> queue those cards: they go first among new questions
+  next_set.py followup list                                                  -> show the queue (cards drop off once she logs them)
 
 Every set = 10 questions: 6 technical, 2 markets, 2 behavioral (section order). Per track:
   1. Repeats: questions Dana missed/was shaky on that are due again (practice_log schedule), most overdue first.
@@ -18,6 +21,10 @@ Every set = 10 questions: 6 technical, 2 markets, 2 behavioral (section order). 
      and interview boosts (firm that reported the question, groups) from practice_config.json.
 Behavioral must-knows (tell me about yourself, why banking, failure, strengths/weaknesses, ...) come first and
 keep coming back 21+ days after a right answer.
+
+Follow-ups (Dana, 2026-12-23): when Dana asks her own question while reporting results ("is there ever a time X reduces
+EV but not equity value?"), find the bank questions that answer it and queue them in follow_ups.json. Queued cards
+jump ahead of every other new question (at most 2 per set) until she logs a result on them.
 
 Pools: IB Vine Bank (ibvine_bank.json) + Guide Bank (guide_bank.json: M&I guides + 400 Question Guide), when present.
 Output: <career_root>/Technicals/Problem Sets/.data/Problem Set N.json -> "Problem Set N (date).pdf" in Problem Sets/.
@@ -36,6 +43,8 @@ DATA = PS_DIR / '.data'
 IBV = OUT / 'IB Vine Bank' / 'ibvine_bank.json'
 GUIDES = OUT / 'Guide Bank' / 'guide_bank.json'
 CONFIG = OUT / 'practice_config.json'
+FOLLOWUPS = OUT / 'follow_ups.json'   # Dana's own questions -> bank cards that answer them
+FOLLOWUP_CAP = 2
 UFS = OUT / 'UFS Bank' / 'ufs_bank.json'   # UNC Finance Terminal: questions UNC students were asked (no answers)
 MIX = {'technical': 6, 'markets': 2, 'behavioral': 2}
 REPEAT_CAP = {'technical': 3, 'markets': 1, 'behavioral': 1}   # + at most 1 back-to-basics: >= 2 new technical, >= 4 new overall
@@ -209,6 +218,10 @@ def plan(args):
     remediated = {q.get('basic_for') for f in prev_sets for q in json.load(open(f))['questions'] if q.get('basic_for')}
     last_built = max((json.load(open(f)).get('built', '') for f in prev_sets), default='') or (today - dt.timedelta(days=3)).isoformat()
 
+    fu = {}   # qid -> Dana's question it answers
+    for e in (json.load(open(FOLLOWUPS)) if FOLLOWUPS.exists() else []):
+        for i in e['qids']: fu.setdefault(i, e['question'])
+
     picked, used = [], set()
 
     def take(card, kind, hint, track, extra=None):
@@ -282,12 +295,14 @@ def plan(args):
         s += 0.4 if k['source'] not in ('IB Vine', 'UNC Finance Terminal') else 0
         s += 1.0 if k['source'] == 'UNC Finance Terminal' else 0   # asked of UNC students: same pipeline as Dana
         s += (1 if tr == 'behavioral' else 1.5) if ((set(k.get('banks') or [k.get('bank')]) & firms) or k['topic'] in groups or k.get('group', '') in groups) else 0   # don't let a boost jump the must-know order
+        s += 30 if k['qid'] in fu else 0   # answers a question Dana asked: goes first
         return s + rnd.random() * 0.6
 
     if '--debug' in args:
         for k in cards:
             if k['track'] == 'technical' and re.search(TECH_STAPLES, k['question'], re.I) and k['source'] != 'IB Vine':
                 print(f'  staple fresh={fresh(k)} logged={k["qid"] in logged} norm={norm(k["question"]) in logged_norm} {score(k):5.2f} {k["question"][:50]!r}')
+    nfu = 0
     for tr, n in MIX.items():
         have = sum(p['track'] == tr for p in picked)
         types_now = Counter(qtype(p['card']) for p in picked if p['track'] == tr); staples_now = 0
@@ -297,11 +312,13 @@ def plan(args):
         for _, k in ranked:
             if have >= n: break
             t = qtype(k)
-            if types_now[t] >= (2 if tr == 'technical' else 1): continue   # spread types within a set
+            isfu = k['qid'] in fu
+            if isfu and nfu >= FOLLOWUP_CAP: continue
+            if types_now[t] >= (2 if tr == 'technical' else 1) and not isfu: continue   # spread types within a set
             if tr == 'technical' and is_staple(k):
                 if staples_now: continue                                      # at most 1 staple per set, so the rest stay Advanced
                 staples_now += 1
-            take(k, 'new', '', tr); have += 1; types_now[t] += 1
+            take(k, 'new', '', tr, {'followup': fu[k['qid']]} if isfu else None); have += 1; types_now[t] += 1; nfu += isfu
 
     order = {'technical': 0, 'markets': 1, 'behavioral': 2}
     picked.sort(key=lambda p: (order[p['track']], {'repeat': 0, 'basic': 1, 'new': 2}[p['kind']]))
@@ -315,6 +332,7 @@ def plan(args):
         if p['kind'] == 'new':
             who = f"asked in {k['asked_by']} source{'s' if k['asked_by'] != 1 else ''} (banks + guides)" if k.get('asked_by') else k.get('source', 'IB Vine')
             p['hint'] = f"New · {qtype(k)} · {k.get('difficulty') or '—'} · {who}"
+            if p.get('followup'): p['hint'] = f"Follow-up to your question: \"{p['followup'][:70]}\" · {qtype(k)} · {k.get('difficulty') or '—'}"
         src = k['source'] + (f", {k['section']} p. {k['page']}" if k.get('page') else '')
         Q.append({'q': k['question'], 'tag': f"{label[p['track']]} · {k.get('topic') or qtype(k)}", 'level': k.get('difficulty', ''),
                   'hint': p['hint'], 'concise': '', 'needs_answer': not k['answer'].strip(), 'answer': k['answer'] + f"\n\nSource: {src}", 'track': p['track'],
@@ -354,6 +372,35 @@ def show_freq():
         print(f'{tr:10s} {w:5.2f}  reports {rep[(tr, t)][0]:6.1f}  banks {len(rep[(tr, t)][1]):2d}  {t}')
 
 
+def followup(a):
+    q = a[1] if len(a) > 1 else 'list'
+    queue = json.load(open(FOLLOWUPS)) if FOLLOWUPS.exists() else []
+    logged = {i for (i,) in con().execute('SELECT DISTINCT id FROM scores')}
+    if q == 'list':
+        for e in queue:
+            left = [i for i in e['qids'] if i not in logged]
+            print(f"{e['date']} ({e.get('set') or '-'}) {e['question']!r}: {len(left)} of {len(e['qids'])} still queued {left}")
+        return
+    cards = load_cards(); byq = {k['qid']: k for k in cards}
+    qids = optall(a, '--qid')
+    if qids:
+        bad = [i for i in qids if i not in byq]
+        if bad: sys.exit(f'unknown qid {bad}')
+        queue.append({'question': q, 'set': opt(a, '--set'), 'date': dt.date.today().isoformat(), 'qids': qids})
+        json.dump(queue, open(FOLLOWUPS, 'w'), ensure_ascii=False, indent=1)
+        for i in qids: print(f'queued {i}: {byq[i]["question"][:100]!r}')
+        return
+    V = tfidf([{'question': q}] + cards)
+    ranked = sorted(((sim(V[0], V[j + 1]), k) for j, k in enumerate(cards) if k['qid'] not in logged and k['answer'].strip()), key=lambda x: -x[0])
+    seen = set()
+    for s_, k in ranked:
+        if norm(k['question']) in seen: continue
+        seen.add(norm(k['question']))
+        print(f"{s_:.2f} {k['qid']} [{k['track']}/{k.get('difficulty','')}] {k['source'][:18]:18s} {k['question'][:110]!r}")
+        if len(seen) >= 15: break
+    print('\npick the cards that really answer it, then rerun with --qid ID [--qid ID] to queue them')
+
+
 def opt(a, k, d=None):
     return a[a.index(k) + 1] if k in a else d
 
@@ -365,4 +412,4 @@ def optall(a, k):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a: sys.exit(__doc__)
-    {'plan': lambda: plan(a), 'build': lambda: build(a[1]), 'freq': show_freq}[a[0]]()
+    {'plan': lambda: plan(a), 'build': lambda: build(a[1]), 'freq': show_freq, 'followup': lambda: followup(a)}[a[0]]()

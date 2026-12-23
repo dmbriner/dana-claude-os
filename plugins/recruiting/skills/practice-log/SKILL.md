@@ -18,6 +18,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
    - Each set has 6 technical, 2 markets and 2 behavioral questions, always with **at least 4 new ones**:
      - **Repeats:** questions she missed (back after 3 days) or was shaky on (back after 4 days). Then 7 and 14 days after each right answer; cleared after 3 rights in a row. Weak, frequently asked types go first.
      - **Back-to-basics:** at most 1 per set. After a technical miss since the last set, one Basic card on the same topic, then the topic goes back to Advanced.
+     - **Follow-ups:** bank cards queued from questions Dana asked while logging (`follow_ups.json`, see step 2.4) come first among new questions, max 2 per set.
      - **New:** priority order. Dana's rules:
        - Foundational and frequently asked first: question type frequency from IB Vine reports × banks, plus near-duplicates across banks; `next_set.py freq` prints the table.
        - Core six topics before group-specific (REPE, FIG…) unless an interview boost applies.
@@ -44,7 +45,13 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
    - **right:** she got it. **wrong:** missed, blank, or only part right. **shaky:** right but unsure, or she disliked how she said it.
    - If she only reports misses, ask once whether the rest were right.
    - Questions from outside the bank go in `adhoc`.
-4. Reply briefly: what was logged, the concept per miss, and when each comes back. Explain anything she asks about. Don't build a set unless she asks.
+4. **Her own questions → follow-up queue (Dana, 2026-12-23).** When she asks a question while reporting ("is there ever a time X reduces EV but not equity value?", "would you ever use levered FCF in a DCF?"):
+   - Answer it in the reply.
+   - Run `python3 next_set.py followup "<her question>"` to see the best-matching bank cards. Try a second, more specific wording if the matches are loose.
+   - Pick the 1–3 cards that really test the idea and queue them: `python3 next_set.py followup "<her question>" --set "Problem Set N" --qid ID --qid ID`.
+   - Queued cards go ahead of every other new question (max 2 per set) and drop off once she logs them. `followup list` shows the queue.
+   - Tell her which cards were queued.
+5. Reply briefly: what was logged, the concept per miss, and when each comes back. Explain anything she asks about. Don't build a set unless she asks.
 
 ## 3. Status questions
 
