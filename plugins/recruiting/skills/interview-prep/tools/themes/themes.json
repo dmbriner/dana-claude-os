@@ -1,73 +1,157 @@
 {
-  "uvimco": {
-    "logo": "uvimco-logo.png",
-    "accent": "#E57200",
-    "ink": "#232D4B",
-    "tint": "#FDF1E6",
-    "tint2": "#FBE3CC",
-    "rule": "#F1C9A5",
-    "source": "Logo: uvimco.org site header (white text recolored to UVA navy for light pages)",
-    "hint": "#7a4a1c"
-  },
-  "ibvine": {
-    "logo": "ibvine-logo.svg",
-    "accent": "#3F4147",
-    "ink": "#141518",
-    "tint": "#F1F1F3",
-    "tint2": "#E2E3E7",
-    "rule": "#D3D4D9",
-    "hint": "#5b5f66",
-    "source": "Logo: ibvine.io favicon (white asterisk on black tile) + wordmark, redrawn as SVG; graphite palette to match the black/white logo (Dana 2026-12-16: notebook color accurate to the logo, no green)",
-    "nb_base": "#55575E"
-  },
-  "daily": {
-    "logo": "daily-logo.svg",
-    "accent": "#2F6DB5",
-    "ink": "#1B2A41",
-    "tint": "#EAF3FB",
-    "tint2": "#D3E6F6",
-    "rule": "#B7D4EE",
-    "hint": "#3d5a80",
-    "source": "Daily Pack drills: blue of the Markets notebook cover + trending-up mark"
-  },
-  "house": {
-    "logo": null,
-    "accent": "#2F6DB5",
-    "ink": "#1B2A41",
-    "tint": "#EAF3FB",
-    "tint2": "#D3E6F6",
-    "rule": "#B7D4EE",
-    "hint": "#3d5a80",
-    "source": "Default when a set names no theme: Daily palette, no logo"
-  },
-  "itic": {
-    "logo": "itic-logo.svg",
-    "accent": "#00808A",
-    "ink": "#1F2A33",
-    "tint": "#E8F4F5",
-    "tint2": "#CFE8EA",
-    "rule": "#A9D3D7",
-    "hint": "#2f6066",
-    "source": "Logo: invtitle.com header SVG (wordmark + tagline); teal = folder-icons brand color 00808a"
-  },
-  "lvmh": {
-    "logo": null,
-    "accent": "#8A5A24",
-    "ink": "#1B1A17",
-    "tint": "#F6F0E6",
-    "tint2": "#EADDC7",
-    "rule": "#D8C3A0",
-    "hint": "#6B4A22",
-    "source": "LVMH pitch follow-ups: bronze/cream from the pitch deck; no logo file on hand, so none shown"
-  },
-  "citi": {
-    "logo": "citi-logo.svg",
-    "accent": "#003B70",
-    "ink": "#0B1B2E",
-    "tint": "#EAF2FA",
-    "tint2": "#D3E3F3",
-    "rule": "#A9C6E4",
-    "hint": "#2A4E78",
-    "source": "Logo: Wikimedia Commons File:Citi.svg (navy #003b70 wordmark, red #d9261c arc); navy/pale-blue palette from the logo"
-  }
+ "uvimco": {
+  "logo": "uvimco-logo.png",
+  "accent": "#E57200",
+  "ink": "#232D4B",
+  "tint": "#FDF1E6",
+  "tint2": "#FBE3CC",
+  "rule": "#F1C9A5",
+  "source": "Logo: uvimco.org site header (white text recolored to UVA navy for light pages)",
+  "hint": "#7a4a1c"
+ },
+ "ibvine": {
+  "logo": "ibvine-logo.svg",
+  "accent": "#3F4147",
+  "ink": "#141518",
+  "tint": "#F1F1F3",
+  "tint2": "#E2E3E7",
+  "rule": "#D3D4D9",
+  "hint": "#5b5f66",
+  "source": "Logo: ibvine.io favicon (white asterisk on black tile) + wordmark, redrawn as SVG; graphite palette to match the black/white logo (Dana 2026-12-16: notebook color accurate to the logo, no green)",
+  "nb_base": "#55575E"
+ },
+ "daily": {
+  "logo": "daily-logo.svg",
+  "accent": "#2F6DB5",
+  "ink": "#1B2A41",
+  "tint": "#EAF3FB",
+  "tint2": "#D3E6F6",
+  "rule": "#B7D4EE",
+  "hint": "#3d5a80",
+  "source": "Daily Pack drills: blue of the Markets notebook cover + trending-up mark"
+ },
+ "house": {
+  "logo": null,
+  "accent": "#2F6DB5",
+  "ink": "#1B2A41",
+  "tint": "#EAF3FB",
+  "tint2": "#D3E6F6",
+  "rule": "#B7D4EE",
+  "hint": "#3d5a80",
+  "source": "Default when a set names no theme: Daily palette, no logo"
+ },
+ "itic": {
+  "logo": "itic-logo.svg",
+  "accent": "#00808A",
+  "ink": "#1F2A33",
+  "tint": "#E8F4F5",
+  "tint2": "#CFE8EA",
+  "rule": "#A9D3D7",
+  "hint": "#2f6066",
+  "source": "Logo: invtitle.com header SVG (wordmark + tagline); teal = folder-icons brand color 00808a"
+ },
+ "lvmh": {
+  "logo": null,
+  "accent": "#8A5A24",
+  "ink": "#1B1A17",
+  "tint": "#F6F0E6",
+  "tint2": "#EADDC7",
+  "rule": "#D8C3A0",
+  "hint": "#6B4A22",
+  "source": "LVMH pitch follow-ups: bronze/cream from the pitch deck; no logo file on hand, so none shown"
+ },
+ "citi": {
+  "logo": "citi-logo.svg",
+  "accent": "#003B70",
+  "ink": "#0B1B2E",
+  "tint": "#EAF2FA",
+  "tint2": "#D3E3F3",
+  "rule": "#A9C6E4",
+  "hint": "#2A4E78",
+  "source": "Logo: Wikimedia Commons File:Citi.svg (navy #003b70 wordmark, red #d9261c arc); navy/pale-blue palette from the logo"
+ },
+ "missoni-sunset": {
+  "accent": "#8A4E6A",
+  "ink": "#5A3446",
+  "tint": "#FBF3F6",
+  "tint2": "#F3E3EC",
+  "rule": "#E7CFE0",
+  "hint": "#7C7471",
+  "nb_base": "#D8B7D4",
+  "nb_ink": "#5A3446",
+  "nb_tabs": [
+   "#D8B7D4",
+   "#ECC9A5",
+   "#E9A27C",
+   "#F2C6C0",
+   "#C9A3C4",
+   "#F0D9A8"
+  ],
+  "nb_glass": true,
+  "source": "Dana 2026-12-23: Missoni chevron cover (Problem Sets/.data/covers/missoni-sunset.jpg); tabs = the print's stripe colors as pastel clear glass; no IB/ibvine logo",
+  "cover": "sunset"
+ },
+ "missoni-ocean": {
+  "accent": "#3F6584",
+  "ink": "#2A455F",
+  "tint": "#F2F6F9",
+  "tint2": "#E2EBF1",
+  "rule": "#D3DEE6",
+  "hint": "#7C7471",
+  "nb_base": "#9DB4C4",
+  "nb_ink": "#2A455F",
+  "nb_tabs": [
+   "#9DB4C4",
+   "#B9CBD6",
+   "#C9BCAE",
+   "#8FA9BC",
+   "#B3A79E",
+   "#A9C3CF"
+  ],
+  "nb_glass": true,
+  "source": "Dana 2026-12-23: Missoni chevron cover (Problem Sets/.data/covers/missoni-ocean.jpg); tabs = the print's stripe colors as pastel clear glass; no IB/ibvine logo",
+  "cover": "ocean"
+ },
+ "missoni-blush": {
+  "accent": "#86625A",
+  "ink": "#5C443F",
+  "tint": "#FAF5F2",
+  "tint2": "#F1E7E1",
+  "rule": "#E6D8CF",
+  "hint": "#7C7471",
+  "nb_base": "#C9A898",
+  "nb_ink": "#5C443F",
+  "nb_tabs": [
+   "#C9A898",
+   "#DCC8BA",
+   "#B9A3A0",
+   "#E3D3C6",
+   "#AFC3CD",
+   "#C8A592"
+  ],
+  "nb_glass": true,
+  "source": "Dana 2026-12-23: Missoni chevron cover (Problem Sets/.data/covers/missoni-blush.jpg); tabs = the print's stripe colors as pastel clear glass; no IB/ibvine logo",
+  "cover": "blush"
+ },
+ "missoni-woven": {
+  "accent": "#5F7F82",
+  "ink": "#4A3A44",
+  "tint": "#F8F6F1",
+  "tint2": "#EEEAE0",
+  "rule": "#E3DCCD",
+  "hint": "#7C7471",
+  "nb_base": "#93ADAF",
+  "nb_ink": "#4A3A44",
+  "nb_tabs": [
+   "#93ADAF",
+   "#DCC7A3",
+   "#BC93A0",
+   "#CFC5B4",
+   "#86A3A6",
+   "#D7AE83"
+  ],
+  "nb_glass": true,
+  "source": "Dana 2026-12-23: Missoni chevron cover (Problem Sets/.data/covers/missoni-woven.jpg); tabs = the print's stripe colors as pastel clear glass; no IB/ibvine logo",
+  "cover": "woven"
+ }
 }

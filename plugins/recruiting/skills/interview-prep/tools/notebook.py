@@ -47,8 +47,22 @@ def shades(TH, n):
 
 
 def cover_html(S, TH, kind, nq, marker=''):
-    """Full-bleed spiral notebook cover. kind = 'Questions' or 'Answer Key'."""
+    """Full-bleed spiral notebook cover. kind = 'Questions' or 'Answer Key'.
+    With TH['cover_uri'] (Missoni themes, Dana 2026-12-23): the print fills the cover, no rings, no words on the print,
+    only a small cream tag in the corner with the set number and the date the set was made."""
     p = palette(TH); esc = lambda t: html.escape(str(t), quote=False)
+    if TH.get('cover_uri'):
+        n = re.search(r'(\d+)', S.get('name', '')); made = S.get('built', '')
+        try:
+            import datetime as _dt; made = _dt.date.fromisoformat(made).strftime('%B %-d, %Y')
+        except Exception: pass
+        sc = "font-family:'Helvetica Neue',Arial,sans-serif;font-size:8pt;letter-spacing:2pt;text-transform:uppercase"
+        return (f'<div class="nbcover">{marker}<img src="{TH["cover_uri"]}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">'
+                f'<div style="position:absolute;inset:0 auto 0 0;width:.42in;background:linear-gradient(90deg,rgba(0,0,0,.16),rgba(255,255,255,.08) 60%,transparent)"></div>'
+                f'<div style="position:absolute;right:.75in;bottom:.7in;background:#FFFDF9;border-radius:6pt;padding:12pt 16pt;text-align:right;'
+                f'box-shadow:0 1.5pt 5pt rgba(0,0,0,.2);color:{TH.get("nb_ink", "#2A2726")}">'
+                f'<div style="font-family:Didot,Georgia,serif;font-size:26pt;line-height:1;color:#2A2726">No. {n.group(1) if n else ""}</div>'
+                f'<div style="{sc};margin-top:6pt">{"Answer Key · " if kind != "Questions" else ""}Made {esc(made)}</div></div></div>')
     logo = f'<img src="{TH["logo_uri"]}" style="height:20pt">' if TH.get('logo_uri') else ''
     rings = ''.join(
         f'<div style="position:absolute;left:.18in;top:{0.55 + i * 0.42}in;width:.55in;height:.16in;border-radius:10pt;background:linear-gradient(#f6f6f6,#a5a5a5)"></div>'
@@ -113,6 +127,9 @@ def add_tabs(doc, TH, tabs, first_page=1):
     top, bot = 34, H - 30; n = len(tabs)
     th = min(60, (bot - top) / n - 2.5); gap = 2.5
     cols = shades(TH, n)
+    glass = TH.get('nb_glass') and TH.get('nb_tabs')
+    if glass:  # clear-glass tabs: the print's stripe colors, softened to pastel, see-through, with a white sheen and edge
+        cols = [mix(TH['nb_tabs'][k % len(TH['nb_tabs'])], '#FFFFFF', .38) for k in range(n)]
     for pno in range(first_page, len(doc)):
         pg = doc[pno]; cur = pno + 1
         for k, (lines, s, e) in enumerate(tabs):
@@ -120,7 +137,13 @@ def add_tabs(doc, TH, tabs, first_page=1):
             x0 = W - (44 if on else 30); y0 = top + k * (th + gap)
             r = fitz.Rect(x0, y0, W + 8, y0 + th)
             if on: pg.draw_rect(r + (-1.5, 1.5, -1.5, 1.5), color=None, fill=(0, 0, 0), fill_opacity=.18, radius=.22)
-            pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
+            if glass:
+                pg.draw_rect(r, color=None, fill=rgb(cols[k]), fill_opacity=.82 if on else .6, radius=.22)
+                pg.draw_rect(fitz.Rect(r.x0 + 1.5, r.y0 + 1.5, W - 1, r.y0 + th * .42), color=None, fill=(1, 1, 1), fill_opacity=.38, radius=.3)  # sheen
+                pg.draw_rect(r, color=(1, 1, 1), width=.8, stroke_opacity=.95, fill=None, radius=.22)                                          # glass edge
+                pg.draw_rect(r + (0, 0, 0, 0), color=rgb(mix(cols[k], '#000000', .18)), width=.3, stroke_opacity=.35, fill=None, radius=.22)
+            else:
+                pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
             band = fitz.Rect(x0 + 2, y0 + 2, W - 1, y0 + th - 2)
             fs, ls = _layout(lines, th, band.width, 7.2 if on else 6.6)
             txt = rgb(mix(palette(TH)['base'], '#000000', .55))  # one text color on every tab

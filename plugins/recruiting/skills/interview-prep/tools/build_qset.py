@@ -108,6 +108,14 @@ def paras(t):
     if open_: out.append('</ul>')
     return '\n'.join(out)
 
+
+def qtext(t, cls=''):
+    """Question text: plain one-liners stay a <p>; text with line breaks, '$$' formulas or '|' tables is rendered like an answer."""
+    if '\n' in t or '$$' in t:
+        h = paras(t)
+        return f'<div class="{cls}">{h}</div>' if cls else h
+    return f'<p class="{cls}">{fmt(t)}</p>' if cls else f'<p>{fmt(t)}</p>'
+
 def doc(title, body):
     return (f'<!doctype html><html><head><meta charset="utf-8"><title>{html.escape(title)}</title>'
             f'<style>{CSS}\nbody{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}\n.cover table.toc.long{{font-size:8pt;line-height:1.15;margin:4pt 0}}.cover table.toc.long td,.cover table.toc.long th{{padding:1pt 3pt}}</style></head><body>{body}</body></html>')
@@ -122,6 +130,44 @@ theme_name = theme_name or 'house'  # every set gets the themed look; 'house' = 
 TD = Path(__file__).resolve().parent / 'themes'
 TH = json.loads((TD / 'themes.json').read_text())[theme_name]
 TH['logo_uri'] = (TD / TH['logo']).as_uri() if TH.get('logo') else None
+# Missoni cover (Dana 2026-12-23): the print lives next to the set JSONs in .data/covers/missoni-<name>.jpg
+_cov = SETDIR_EARLY / 'covers' / f"missoni-{S.get('cover') or TH.get('cover', '')}.jpg"
+TH['cover_uri'] = _cov.as_uri() if (S.get('cover') or TH.get('cover')) and _cov.exists() else None
+
+
+def _logo_lib():
+    """Logo library from fetch_logos.py: {name: file uri}. Empty if it hasn't been fetched yet."""
+    try:
+        from build_question_bank import OUT as _QB
+        d = _QB / 'Logos'; m = json.load(open(d / 'logos.json'))
+        return {k: (d / v).as_uri() for k, v in m.items() if (d / v).exists()}
+    except Exception:
+        return {}
+
+
+LOGOS = _logo_lib()
+SRC_SHORT = {'UNC Finance Terminal': 'UNC Finance Terminal', 'Question Bank': '', '400 Question Guide': '400 Question Guide'}
+
+
+def src_chip(q):
+    """Source pill by the question heading: the source's logo (+ name, except IB Vine whose logo is its wordmark)."""
+    c = (q.get('collection') or (q.get('source') or '').split(',')[0]).strip()
+    if not c or c == 'Question Bank': return ''
+    u = LOGOS.get(c)
+    if c.startswith(('M&I', 'BIWS')) and not u: u = LOGOS.get('Mergers & Inquisitions')
+    if c.startswith(('WSP', 'Wall Street Prep')) and not u: u = LOGOS.get('Wall Street Prep')
+    if c.startswith('WSMM') and not u: u = LOGOS.get('Wall Street Mastermind')
+    img = f'<img src="{u}" alt="">' if u else ''
+    if c == 'IB Vine' and TH.get('logo_ibv') is not False:
+        ibv = (TD / 'ibvine-logo.svg').as_uri(); return f'<span class="chip ibv"><img src="{ibv}" alt="IB Vine"></span>'
+    return f'<span class="chip">{img}{html.escape(c)}</span>'
+
+
+def asked_row(q):
+    bs = [b for b in (q.get('banks') or []) if b]
+    if not bs: return ''
+    items = ''.join(f'<img src="{LOGOS[b]}" alt="{html.escape(b)}" title="{html.escape(b)}">' if b in LOGOS else f'<span class="bn">{html.escape(b)}</span>' for b in bs)
+    return f'<div class="asked"><span class="al">Asked at</span>{items}</div>'
 
 S.setdefault('course', S.get('name', ''))
 S.setdefault('title', S.get('name', ''))
@@ -164,6 +210,7 @@ if missing:
 
 logo = f'<img class="logo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
 mini = f'<img class="minilogo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
+if TH.get('cover_uri'): mini = f'<span class="minilogo sw" style="background-image:url({TH["cover_uri"]})"></span>'
 run = (f'<div class="runhead"><span>{mini}{fmt(S["runhead"])}</span><span>{fmt(S.get("date", ""))}</span></div>')
 rows = [f'<tr><td>{i}</td><td>{fmt(q.get("tag", ""))}</td><td>{fmt(q.get("level", ""))}</td></tr>' for i, q in enumerate(Q, 1)]
 HEAD = '<tr><th>#</th><th>Topic</th><th>Level</th></tr>'
@@ -220,7 +267,7 @@ for i, q in enumerate(Q, 1):
     if fu:  # follow-ups flow under their main question with a smaller writing block
         par = q.get('parent_no')
         nl = q.get('lines', 3 if COMPACT else 6)
-        B.append(f'<div class="q fu"><h3>↳ Follow-up {i}{(" to Q" + str(par)) if par else ""} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
+        B.append(f'<div class="q fu"><h3>↳ Follow-up {i}{(" to Q" + str(par)) if par else ""} <span>[{fmt(q.get("tag", ""))}]</span></h3>{qtext(q["q"])}'
                  + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
                  + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
         continue
@@ -231,8 +278,8 @@ for i, q in enumerate(Q, 1):
     if COMPACT: nl = q.get('lines', round(nl * 25 / 17) if PERQ else 4)
     newsec = sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None)
     cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if (COMPACT and not PERQ) else ('q full page', run)
-    B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span></h3><p>{fmt(q["q"])}</p>'
-             + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
+    B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span> {src_chip(q)}</h3>{qtext(q["q"])}'
+             + asked_row(q) + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
 
 if NOTEBOOK and lastmain:
@@ -294,7 +341,7 @@ for i, q in enumerate(Q, 1):
     head = (f'↳ Follow-up {i}' + (f' to Q{q["parent_no"]}' if q.get('parent_no') else '')) if fu else f'Question {i}'
     if COMPACT and not fu and sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None):
         K.append(f'<div class="q akey newsec">{run}<h2 class="ksec">{fmt(sec_of(q))}</h2></div>')
-    K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if (fu or COMPACT) else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3><p class="src">{fmt(q["q"])}</p>'
+    K.append(f'<div class="q {"akfu" if fu else "akey"}">{"" if (fu or COMPACT) else run}<h3><span class="mk">[[k{i}]]</span>{head} <span>[{fmt(q.get("tag", ""))}]</span></h3>{qtext(q["q"], "src")}'
              + (f'<div class="concise"><p class="lbl">Concise answer</p>{paras(q["concise"])}</div>' if q.get('concise') else '')
              + f'<div class="comp"><p class="lbl">Comprehensive answer</p><div class="sol">{paras(q["answer"])}</div></div>'
              + srclist(q, i) + f'<span class="mk">[[e{i}]]</span></div>')
@@ -327,6 +374,12 @@ table.ctoc td{text-align:left}table.ctoc tr.sec td{font-weight:bold;font-size:10
 .cover .logo,.keycover .logo{display:block;margin:0 auto 18pt;height:44pt}
 .srcs{margin:10pt 0 0;padding-top:6pt;border-top:.5pt solid #ccc;font-size:9pt}.srcs ol{margin:2pt 0 0 14pt;padding:0}
 .runhead span{display:flex;align-items:center}.minilogo{height:13pt;margin-right:8pt;padding-right:8pt;border-right:.6pt solid #ccc}
+.minilogo.sw{display:inline-block;width:30pt;height:11pt;padding:0;border:none;border-radius:2pt;background-size:cover;background-position:center}
+.chip{display:inline-flex;align-items:center;gap:3pt;vertical-align:2pt;margin-left:4pt;background:#fff;border:.7pt solid #ddd;border-radius:20pt;padding:1.5pt 7pt 1.5pt 2.5pt;font:600 6.5pt 'Helvetica Neue',Arial,sans-serif;letter-spacing:.6pt;text-transform:uppercase}
+.chip img{height:11pt;width:11pt;border-radius:50%;object-fit:contain}.chip.ibv{padding:2pt 7pt}.chip.ibv img{width:auto;height:8.5pt;border-radius:0}
+.asked{display:flex;align-items:center;flex-wrap:wrap;gap:3.5pt;margin:3pt 0 2pt}.asked .al{font:600 6pt 'Helvetica Neue',Arial,sans-serif;letter-spacing:1.2pt;text-transform:uppercase;color:#999;margin-right:2pt}
+.asked img{height:14pt;max-width:44pt;object-fit:contain;background:#fff;border-radius:3pt;padding:1pt 2pt;border:.5pt solid #e3e3e3}
+.asked .bn{font:500 6.5pt 'Helvetica Neue',Arial,sans-serif;color:#777;border:.5pt solid #e3e3e3;border-radius:3pt;padding:2pt 4pt}
 """
 def theme_css(t):
     return f"""
@@ -345,6 +398,7 @@ body{{color:{t['ink']}}}
 .tag{{border-color:{t['accent']}}}.tag.c{{background:{t['tint2']}}}
 .concise{{background:{t['tint']};border:.8pt solid {t['rule']};border-left:3.5pt solid {t['accent']}}}
 .lbl{{color:{t['accent']}}}
+.q h3 .chip{{border-color:{t['rule']};color:{t['accent']}}}.asked img{{border-color:{t['rule']}}}
 .src{{color:#5a6278}}
 .contents h2{{color:{t['accent']}}}table.ctoc tr.sec td{{color:{t['accent']};border-bottom-color:{t['accent']}}}table.ctoc td.n{{color:{t['accent']}}}
 """

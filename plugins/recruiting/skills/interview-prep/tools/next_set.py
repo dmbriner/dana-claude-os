@@ -138,8 +138,9 @@ def sim(a, b):
     return sum(x * b.get(w, 0) for w, x in a.items())
 
 
-def asked_by(cards, V, th=0.6):
-    """For each card: distinct banks that reported it or a near-identical question."""
+def asked_by(cards, V, th=0.6, firms=None):
+    """For each card: distinct banks that reported it or a near-identical question.
+    firms: optional list, filled with each card's sorted real firm names (for the "Asked at" logo row)."""
     inv = defaultdict(list)
     for i, v in enumerate(V):
         for w in v: inv[w].append(i)
@@ -157,6 +158,10 @@ def asked_by(cards, V, th=0.6):
             elif cj.get('banks'): banks |= {'unc:' + b for b in cj['banks']}   # each UNC report counts like a bank
             else: banks.add('guide:' + cj['source'])                          # each prep guide counts like a bank
         out.append(len(banks - {'', 'Unspecified', None}))
+        if firms is not None:
+            from fetch_logos import canon   # one spelling per firm (Greenhill / Greenhill & Co.)
+            firms.append(sorted({canon(b.split(':', 1)[1] if b.startswith('unc:') else b) for b in banks
+                                 if b and not b.startswith('guide:') and b != 'Unspecified'}))
     return out
 
 
@@ -190,6 +195,28 @@ def freq_table(cards):
     return {k: (0.15 if k[1].startswith('Other') else (n * (1 + len(b))) / (mx[k[0]] or 1)) for k, (n, b) in rep.items()}, rep
 
 
+COVERS = ['sunset', 'ocean', 'blush', 'woven']   # Dana's Missoni chevrons (Problem Sets/.data/covers), Set 19 = sunset
+
+
+def cover_for(n):
+    """Notebook look (Dana, 2026-12-23): each set's cover is the next Missoni print; tabs and colors follow it (themes.json missoni-*)."""
+    return COVERS[(n - 19) % len(COVERS)]
+
+
+def backfill(path):
+    """Add 'collection', 'banks' and the Missoni cover to a set JSON made before the logo rows existed."""
+    S = json.load(open(path)); cards = load_cards(); V = tfidf(cards); fl = []; asked_by(cards, V, firms=fl)
+    byq = {c['qid']: (c, f) for c, f in zip(cards, fl)}
+    for q in S['questions']:
+        c, f = byq.get(q.get('qid'), (None, []))
+        q['collection'] = q.get('source', '').split(',')[0].strip() or ((c.get('collection') or c['source']) if c else '')
+        q['banks'] = f[:6]
+    n = int(re.search(r'(\d+)', S['name']).group(1))
+    if n >= 19: S['cover'] = cover_for(n); S['theme'] = f"missoni-{S['cover']}"
+    json.dump(S, open(path, 'w'), ensure_ascii=False, indent=1)
+    print(f"{path.name}: cover {S.get('cover')}; " + '; '.join(f"Q{i} {q['collection']} {q['banks']}" for i, q in enumerate(S['questions'], 1)))
+
+
 def new_set_files():
     return sorted(DATA.glob('Problem Set *.json'), key=lambda f: int(re.search(r'(\d+)', f.stem).group(1))) if DATA.exists() else []
 
@@ -199,8 +226,8 @@ def plan(args):
     cfg = json.load(open(CONFIG)) if CONFIG.exists() else {}
     firms = set(cfg.get('firms', [])) | set(optall(args, '--firm')); groups = set(cfg.get('groups', [])) | set(optall(args, '--group'))
     c = con(); today = dt.date.today()
-    cards = load_cards(); V = tfidf(cards); ab = asked_by(cards, V)
-    for card, n in zip(cards, ab): card['asked_by'] = n
+    cards = load_cards(); V = tfidf(cards); fl = []; ab = asked_by(cards, V, firms=fl)
+    for card, n, fs in zip(cards, ab, fl): card['asked_by'] = n; card['firms'] = fs
     freq, _ = freq_table(cards)
     byq = {card['qid']: card for card in cards}
     logged = defaultdict(list)                      # qid -> [(date, result)]
@@ -336,10 +363,11 @@ def plan(args):
         src = k['source'] + (f", {k['section']} p. {k['page']}" if k.get('page') else '')
         Q.append({'q': k['question'], 'tag': f"{label[p['track']]} · {k.get('topic') or qtype(k)}", 'level': k.get('difficulty', ''),
                   'hint': p['hint'], 'concise': '', 'needs_answer': not k['answer'].strip(), 'answer': k['answer'] + f"\n\nSource: {src}", 'track': p['track'],
-                  'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
+                  'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'collection': 'IB Vine' if k['source'] == 'IB Vine' else (k.get('collection') or k['source']), 'banks': k.get('firms', [])[:6],
+                  'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
                   **({'basic_for': p['basic_for']} if p.get('basic_for') else {})})
-    S = {'name': name, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': today.strftime('%B %Y'),
-         'theme': 'ibvine', 'built': today.isoformat(),
+    S = {'name': name, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
+         'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(),
          'note': f"{sum(q['kind'] == 'repeat' for q in Q)} repeats, {sum(q['kind'] == 'basic' for q in Q)} back-to-basics, "
                  f"{sum(q['kind'] == 'new' for q in Q)} new · 6 technical, 2 markets, 2 behavioral.",
          'instructions': ['Answer every question by hand before turning to the answer key.', 'Mark each one right, wrong or shaky, then tell Claude.'],
@@ -412,4 +440,4 @@ def optall(a, k):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a: sys.exit(__doc__)
-    {'plan': lambda: plan(a), 'build': lambda: build(a[1]), 'freq': show_freq, 'followup': lambda: followup(a)}[a[0]]()
+    {'plan': lambda: plan(a), 'build': lambda: build(a[1]), 'freq': show_freq, 'backfill': lambda: backfill(Path(a[1])), 'followup': lambda: followup(a)}[a[0]]()

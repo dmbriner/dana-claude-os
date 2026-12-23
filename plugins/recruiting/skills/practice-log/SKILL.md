@@ -39,7 +39,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
      - `answer`: what the interviewer is testing → what makes a strong answer → what makes a weak answer. For markets, add facts to have ready, sourced.
      - Lead with the bank's own guidance when it exists: the IB Vine Behaviorals checklist, the WSP Red Book or M&I criteria. Any generic sample shows the shape only.
      - Don't write her stories into it. At most one line pointing to her own guide ("Your scripted version is in Behavioral Questions to Know, Part 1").
-5. Run `python3 next_set.py build "<json>"`. It builds `Problem Set N (date).pdf` in `Career/Technicals/Problem Sets/` (ibvine notebook theme, answer key at the back) and rebuilds the Question Bank.
+5. Run `python3 next_set.py build "<json>"`. It builds `Problem Set N (date).pdf` in `Career/Technicals/Problem Sets/` (Missoni notebook look, answer key at the back: the cover is the next of Dana's four Missoni chevron prints, sunset → ocean → blush → woven, from `Problem Sets/.data/covers/`, with a corner tag "No. N · Made <date>"; no IB or ibvine logo; tabs are the print's colors as pastel clear glass; each question shows its source's logo in a pill and an "Asked at" row of the firms that reported it, from the logo library `Question Bank/Logos/` filled by `fetch_logos.py`. A set planned before this look: `python3 next_set.py backfill "<json>"`) and rebuilds the Question Bank.
 6. Add a Notion Tasks row: "Practice: Problem Set N", Do Date = Deadline = today. See memory: practice sheets → Notion tasks.
 7. Tell Dana the file and a one-line mix: repeats / back-to-basics / new, and the topics.
 
