@@ -32,7 +32,13 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
        - To refresh: open uncfinance.com/terminal/interviews in Dana's Chrome. The cards are the children of the `div.p-4.space-y-3` list; each card's leaf texts are [firm, · group, concept, round, office, question]. Ask Dana before saving the JSON as a download, then run `import_ufs.py <file>`.
 2. Sanity-check the picks. Swap a question if it's clearly off: duplicates, stale data like "what's X's stock price today", or associate-only questions. Edit the JSON and keep `qid`/`track`/`kind`.
 3. **UNC Terminal cards** (`needs_answer: true`) come without an answer: write a full worked answer, and reword a terse question so it stands alone ("Which of the 3 will produce the highest valuation?" → name the 3 methods). `build` refuses empty answers.
-4. **Write a `concise` answer for every question** (2–4 lines to say out loud). For a behavioral question, the concise answer is a structure plus Dana's own story hook from `private/story.md`. Expand the `answer` when the source answer is thin or doesn't explain *why*.
+4. **Write a `concise` answer for every question.**
+   - Technical: 2–4 lines to say out loud. Expand the `answer` when the source answer is thin or doesn't explain *why*.
+   - **Behavioral and markets: write what makes a strong response, never a script for Dana (Dana, 2026-12-23).**
+     - `concise`: the 3–5 things a strong answer does.
+     - `answer`: what the interviewer is testing → what makes a strong answer → what makes a weak answer. For markets, add facts to have ready, sourced.
+     - Lead with the bank's own guidance when it exists: the IB Vine Behaviorals checklist, the WSP Red Book or M&I criteria. Any generic sample shows the shape only.
+     - Don't write her stories into it. At most one line pointing to her own guide ("Your scripted version is in Behavioral Questions to Know, Part 1").
 5. Run `python3 next_set.py build "<json>"`. It builds `Problem Set N (date).pdf` in `Career/Technicals/Problem Sets/` (ibvine notebook theme, answer key at the back) and rebuilds the Question Bank.
 6. Add a Notion Tasks row: "Practice: Problem Set N", Do Date = Deadline = today. See memory: practice sheets → Notion tasks.
 7. Tell Dana the file and a one-line mix: repeats / back-to-basics / new, and the topics.
