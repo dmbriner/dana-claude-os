@@ -24,6 +24,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
        - Core six topics before group-specific (REPE, FIG…) unless an interview boost applies.
        - Mostly Advanced (Basic only for a topic she has never practiced), and least-practiced topics get a lift.
        - Behavioral must-knows first, in this order: failure, tell me about yourself / resume walk, why banking, strengths/weaknesses, why this firm, leadership, teamwork, what bankers do. They return 21+ days after a right answer.
+   - **Skips and pins (`practice_config.json`, Dana 2026-12-23):** `exclude_patterns` / `exclude_qids` are never picked (she's not recruiting for tech: no tech-banking questions). "N/A" in her results = add the qid to `exclude_qids`, don't log it. "Ask me this in K sets" = log it, then add `{"qid", "set": current+K, "note"}` to `scheduled`: it (and look-alike behaviorals) is held until that set, then forced in. `plan --debug` only prints; it never saves.
    - **"New" = never logged.** Questions from sets she never reported on count as new. Questions in the last 3 sets she hasn't reported yet are held back.
    - Pools:
      - IB Vine Bank: `Question Bank/IB Vine Bank/ibvine_bank.json`, all ~2,520 cards.

@@ -36,7 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from build_question_bank import CF, OUT  # noqa: E402
-from practice_log import con, schedule, qid, norm  # noqa: E402
+from practice_log import con, schedule, qid, norm, lookup  # noqa: E402
 
 PS_DIR = CF / 'Technicals' / 'Problem Sets'
 DATA = PS_DIR / '.data'
@@ -217,6 +217,9 @@ def backfill(path):
     print(f"{path.name}: cover {S.get('cover')}; " + '; '.join(f"Q{i} {q['collection']} {q['banks']}" for i, q in enumerate(S['questions'], 1)))
 
 
+def name_of(n): return f'Problem Set {n}'
+
+
 def new_set_files():
     return sorted(DATA.glob('Problem Set *.json'), key=lambda f: int(re.search(r'(\d+)', f.stem).group(1))) if DATA.exists() else []
 
@@ -245,6 +248,17 @@ def plan(args):
     remediated = {q.get('basic_for') for f in prev_sets for q in json.load(open(f))['questions'] if q.get('basic_for')}
     last_built = max((json.load(open(f)).get('built', '') for f in prev_sets), default='') or (today - dt.timedelta(days=3)).isoformat()
 
+    nums = [int(re.search(r'(\d+)', f.stem).group(1)) for f in prev_sets]
+    N = max(nums + [FIRST_NEW_SET - 1]) + 1
+    # Dana's standing exclusions (e.g. not recruiting for tech: no "why tech banking") and "ask me this in Problem Set N" pins
+    xpat = [re.compile(x, re.I) for x in cfg.get('exclude_patterns', [])]
+    xids = set(cfg.get('exclude_qids', []))
+    pins = cfg.get('scheduled', [])
+    held = {e['qid'] for e in pins if e['set'] > N}
+    held_types = {beh_type(byq[i]['question'])[0] for i in held if i in byq and byq[i]['track'] == 'behavioral'}
+    def excluded(i, txt=''):
+        return i in xids or i in held or any(x.search(txt or '') for x in xpat)
+
     fu = {}   # qid -> Dana's question it answers
     for e in (json.load(open(FOLLOWUPS)) if FOLLOWUPS.exists() else []):
         for i in e['qids']: fu.setdefault(i, e['question'])
@@ -254,12 +268,23 @@ def plan(args):
     def take(card, kind, hint, track, extra=None):
         used.add(card['qid']); picked.append({'card': card, 'kind': kind, 'hint': hint, 'track': track, **(extra or {})})
 
+    # 0. questions Dana asked to see in this set
+    for e in pins:
+        if e['set'] == N:
+            card = byq.get(e['qid'])
+            if not card:
+                info = lookup(c, e['qid']) or {}
+                if not info: print(f"  pinned {e['qid']} not found"); continue
+                card = {'question': info['question'], 'answer': info.get('answer', ''), 'topic': info.get('category', ''), 'difficulty': '',
+                        'source': 'Question Bank', 'qid': e['qid'], 'bank': '', 'track': info.get('track', 'behavioral')}
+            take(card, 'repeat', f"Repeat: you asked for this in {name_of(N)}" + (f" · {e['note']}" if e.get('note') else ''), card['track'])
+
     # 1. repeats
-    sched = [r for r in schedule(c) if r['due'] and r['overdue_days'] >= 0]
+    sched = [r for r in schedule(c) if r['due'] and r['overdue_days'] >= 0 and not excluded(r['id'], r['question'])]
     # behavioral must-knows answered right 21+ days ago come back too
     for i, ev in logged.items():
         card = byq.get(i)
-        if card and card['track'] == 'behavioral' and beh_type(card['question'])[1] and ev[-1][1] == 'right' \
+        if card and not excluded(i, card['question']) and card['track'] == 'behavioral' and beh_type(card['question'])[1] and ev[-1][1] == 'right' \
                 and (today - dt.date.fromisoformat(ev[-1][0])).days >= 21 and not any(r['id'] == i for r in sched):
             sched.append({'id': i, 'question': card['question'], 'answer': card['answer'], 'track': 'behavioral', 'overdue_days': 0,
                           'misses': 0, 'first_set': 'refresh', 'concept': 'Must-know behavioral', 'last_result': 'right', 'last_seen': ev[-1][0]})
@@ -268,14 +293,17 @@ def plan(args):
         return r['misses'] + r.get('shaky', 0) * 0.5 + 3 * freq.get((r['track'], qtype(k)), 0) + 0.05 * r['overdue_days']
     sched.sort(key=rprio, reverse=True)
     for tr in MIX:
-        for r in [r for r in sched if r['track'] == tr][:REPEAT_CAP[tr]]:
+        room = max(0, min(REPEAT_CAP[tr], MIX[tr] - sum(p['track'] == tr for p in picked)))
+        for r in [r for r in sched if r['track'] == tr and r['id'] not in used][:room]:
             card = byq.get(r['id']) or {'question': r['question'], 'answer': r['answer'], 'topic': r.get('category', ''), 'difficulty': '',
                                         'source': 'Question Bank', 'qid': r['id'], 'bank': '', 'track': tr}
             how = 'refresh of a must-know' if r['first_set'] == 'refresh' else f"{r['last_result']} on {r['last_seen']} ({r['first_set']})"
             take(card, 'repeat', f"Repeat: {how} · {r['concept'] or ''}".rstrip(' ·'), tr)
 
     def fresh(card):
-        return card['qid'] not in used and card['qid'] not in logged and card['qid'] not in recent and norm(card['question']) not in logged_norm
+        return card['qid'] not in used and card['qid'] not in logged and card['qid'] not in recent and norm(card['question']) not in logged_norm \
+            and not excluded(card['qid'], card['question'] + ' ' + card.get('topic', '') + ' ' + card.get('group', '')) \
+            and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in held_types)   # a held question's look-alikes wait too
 
     # 2. back to basics after a technical miss since the last set
     misses = [(i, cpt) for i, d, r, cpt in c.execute("SELECT id, date, result, concept FROM scores WHERE result='wrong' AND track='technical' AND date>=? ORDER BY date DESC, rowid",
@@ -313,7 +341,7 @@ def plan(args):
             done_type = any(beh_type(byq[i]['question'])[0] == t for i in logged if i in byq and byq[i]['track'] == 'behavioral')
             rank = MUST_ORDER.index(t) if t in MUST_ORDER else None
             s += (9 - 2 * rank if rank is not None and not done_type else 2 if must else 2 * freq.get((tr, t), 0))
-            s -= 3 if re.search(r'associate|lateral|mba|previous (firm|bank)|managing (analysts|a team)', k['question'], re.I) else 0
+            s -= 3 if re.search(r'associate|lateral|mba|previous (firm|bank)|managing (analysts|a team)|over investment banking|instead of (investment )?banking', k['question'], re.I) else 0
         else:
             s += 2.5 if re.search(MKT_STAPLES, k['question'], re.I) else 0
             s += 2 if re.search(r'market right now|current (state of the )?market', k['question'], re.I) else 0
@@ -346,12 +374,14 @@ def plan(args):
                 if staples_now: continue                                      # at most 1 staple per set, so the rest stay Advanced
                 staples_now += 1
             take(k, 'new', '', tr, {'followup': fu[k['qid']]} if isfu else None); have += 1; types_now[t] += 1; nfu += isfu
+        for _, k in ranked:   # not enough distinct types (markets cards are mostly one type): fill without the spread rule
+            if have >= n: break
+            if k['qid'] in used or (k['qid'] in fu and nfu >= FOLLOWUP_CAP) or (tr == 'technical' and is_staple(k) and staples_now): continue
+            take(k, 'new', '', tr); have += 1
 
     order = {'technical': 0, 'markets': 1, 'behavioral': 2}
     picked.sort(key=lambda p: (order[p['track']], {'repeat': 0, 'basic': 1, 'new': 2}[p['kind']]))
-    nums = [int(re.search(r'(\d+)', f.stem).group(1)) for f in prev_sets]
-    N = max(nums + [FIRST_NEW_SET - 1]) + 1
-    name = f'Problem Set {N}'
+    name = name_of(N)
     label = {'technical': 'Technical', 'markets': 'Markets', 'behavioral': 'Behavioral'}
     Q = []
     for p in picked:
@@ -372,6 +402,9 @@ def plan(args):
                  f"{sum(q['kind'] == 'new' for q in Q)} new · 6 technical, 2 markets, 2 behavioral.",
          'instructions': ['Answer every question by hand before turning to the answer key.', 'Mark each one right, wrong or shaky, then tell Claude.'],
          'questions': Q}
+    if '--debug' in args:   # a debug run only shows the picks; it never saves a plan (that would bump the set number)
+        for i, q in enumerate(Q, 1): print(f"Q{i} [{q['track']}/{q['kind']}] {q['q'][:100]!r}")
+        return
     DATA.mkdir(parents=True, exist_ok=True)
     f = DATA / f'{name}.json'
     json.dump(S, open(f, 'w'), ensure_ascii=False, indent=1)
