@@ -26,12 +26,15 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
    - **"New" = never logged.** Questions from sets she never reported on count as new. Questions in the last 3 sets she hasn't reported yet are held back.
    - Pools:
      - IB Vine Bank: `Question Bank/IB Vine Bank/ibvine_bank.json`, all ~2,520 cards.
-     - Guide Bank: `Question Bank/Guide Bank/guide_bank.json`, from the M&I guides and the 400 Question Guide, built by `import_guides.py`.
+     - Guide Bank: `Question Bank/Guide Bank/guide_bank.json`, built by `import_guides.py`. ~3,080 unique cards from the M&I guides, the 400 Question Guide, the WSMM 500 Question Guide and its Industrials / Consumer Retail / Asset Management / Stock Pitch guides, the WSP Red Book, Pignataro, and the Rosenbaum & Pearl Workbook. Cards flagged `dup_of_ibvine` / `dup_of_guide` are skipped.
+     - UFS Bank: `Question Bank/UFS Bank/ufs_bank.json`, built by `import_ufs.py`. 755 questions UNC students reported on the UNC Finance Society Terminal, with firm, group, round and office but **no answers**. Each UNC report counts like a bank report, and these cards get a small boost because they come from Dana's own pipeline.
+       - To refresh: open uncfinance.com/terminal/interviews in Dana's Chrome. The cards are the children of the `div.p-4.space-y-3` list; each card's leaf texts are [firm, · group, concept, round, office, question]. Ask Dana before saving the JSON as a download, then run `import_ufs.py <file>`.
 2. Sanity-check the picks. Swap a question if it's clearly off: duplicates, stale data like "what's X's stock price today", or associate-only questions. Edit the JSON and keep `qid`/`track`/`kind`.
-3. **Write a `concise` answer for every question** (2–4 lines to say out loud). For a behavioral question, the concise answer is a structure plus Dana's own story hook from `private/story.md`. Expand the `answer` when the source answer is thin or doesn't explain *why*.
-4. Run `python3 next_set.py build "<json>"`. It builds `Problem Set N (date).pdf` in `Career/Technicals/Problem Sets/` (ibvine notebook theme, answer key at the back) and rebuilds the Question Bank.
-5. Add a Notion Tasks row: "Practice: Problem Set N", Do Date = Deadline = today. See memory: practice sheets → Notion tasks.
-6. Tell Dana the file and a one-line mix: repeats / back-to-basics / new, and the topics.
+3. **UNC Terminal cards** (`needs_answer: true`) come without an answer: write a full worked answer, and reword a terse question so it stands alone ("Which of the 3 will produce the highest valuation?" → name the 3 methods). `build` refuses empty answers.
+4. **Write a `concise` answer for every question** (2–4 lines to say out loud). For a behavioral question, the concise answer is a structure plus Dana's own story hook from `private/story.md`. Expand the `answer` when the source answer is thin or doesn't explain *why*.
+5. Run `python3 next_set.py build "<json>"`. It builds `Problem Set N (date).pdf` in `Career/Technicals/Problem Sets/` (ibvine notebook theme, answer key at the back) and rebuilds the Question Bank.
+6. Add a Notion Tasks row: "Practice: Problem Set N", Do Date = Deadline = today. See memory: practice sheets → Notion tasks.
+7. Tell Dana the file and a one-line mix: repeats / back-to-basics / new, and the topics.
 
 ## 2. Logging results ("Problem Set 24: missed 3 and 7, shaky on 5")
 

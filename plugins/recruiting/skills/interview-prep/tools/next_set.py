@@ -36,6 +36,7 @@ DATA = PS_DIR / '.data'
 IBV = OUT / 'IB Vine Bank' / 'ibvine_bank.json'
 GUIDES = OUT / 'Guide Bank' / 'guide_bank.json'
 CONFIG = OUT / 'practice_config.json'
+UFS = OUT / 'UFS Bank' / 'ufs_bank.json'   # UNC Finance Terminal: questions UNC students were asked (no answers)
 MIX = {'technical': 6, 'markets': 2, 'behavioral': 2}
 REPEAT_CAP = {'technical': 3, 'markets': 1, 'behavioral': 1}   # + at most 1 back-to-basics: >= 2 new technical, >= 4 new overall
 MUST_ORDER = ['Failure / mistake', 'Tell me about yourself / resume walk', 'Why banking', 'Strengths / weaknesses', 'Why this firm',
@@ -140,7 +141,12 @@ def asked_by(cards, V, th=0.6):
             if len(inv[w]) > 200: continue
             for j in inv[w]: sc[j] += x * V[j].get(w, 0)
         near = [j for j, s in sc.items() if s >= th and cards[j]['track'] == cards[i]['track']] + [i]
-        banks = {cards[j]['bank'] if cards[j]['source'] == 'IB Vine' else 'guide:' + cards[j]['source'] for j in near}   # each prep guide counts like a bank
+        banks = set()
+        for j in near:
+            cj = cards[j]
+            if cj['source'] == 'IB Vine': banks.add(cj['bank'])
+            elif cj.get('banks'): banks |= {'unc:' + b for b in cj['banks']}   # each UNC report counts like a bank
+            else: banks.add('guide:' + cj['source'])                          # each prep guide counts like a bank
         out.append(len(banks - {'', 'Unspecified', None}))
     return out
 
@@ -152,8 +158,12 @@ def load_cards():
         cards.append({**c, 'source': 'IB Vine', 'qid': qid(c['question'])})
     if GUIDES.exists():
         for c in json.load(open(GUIDES)):
-            if c.get('dup_of_ibvine'): continue
+            if c.get('dup_of_ibvine') or c.get('dup_of_guide'): continue
             cards.append({**c, 'bank': '', 'collection': c['source'], 'qid': qid(c['question'])})
+    if UFS.exists():
+        for c in json.load(open(UFS)):
+            cards.append({**c, 'collection': 'UNC Finance Terminal', 'qid': qid(c['question']),
+                          'banks': sorted({r['bank'] for r in c.get('reports', [])} | {c['bank']})})
     return cards
 
 
@@ -161,11 +171,14 @@ def freq_table(cards):
     rep = defaultdict(lambda: [0, set()])
     for c in cards:
         t = qtype(c); r = rep[(c['track'], t)]
-        if c.get('bank') not in ('', 'Unspecified', None): r[0] += 1; r[1].add(c['bank'])
-        if c['source'] != 'IB Vine': r[0] += 0.5   # a prep guide covering it counts as half a report
+        if c.get('banks'): r[0] += len(c.get('reports', [1])); r[1] |= set(c['banks'])
+        elif c.get('bank') not in ('', 'Unspecified', None): r[0] += 1; r[1].add(c['bank'])
+        if c['source'] not in ('IB Vine', 'UNC Finance Terminal'): r[0] += 0.5   # a prep guide covering it counts as half a report
     mx = defaultdict(float)
-    for (tr, t), (n, b) in rep.items(): mx[tr] = max(mx[tr], n * (1 + len(b)))
-    return {k: (n * (1 + len(b))) / (mx[k[0]] or 1) for k, (n, b) in rep.items()}, rep
+    for (tr, t), (n, b) in rep.items():
+        if not t.startswith('Other'): mx[tr] = max(mx[tr], n * (1 + len(b)))
+    # an unclassified question isn't "most asked" just because the catch-all bucket is big
+    return {k: (0.15 if k[1].startswith('Other') else (n * (1 + len(b))) / (mx[k[0]] or 1)) for k, (n, b) in rep.items()}, rep
 
 
 def new_set_files():
@@ -259,15 +272,16 @@ def plan(args):
             t, must = beh_type(k['question'])
             done_type = any(beh_type(byq[i]['question'])[0] == t for i in logged if i in byq and byq[i]['track'] == 'behavioral')
             rank = MUST_ORDER.index(t) if t in MUST_ORDER else None
-            s += (9 - 0.6 * rank if rank is not None and not done_type else 2 if must else 2 * freq.get((tr, t), 0))
+            s += (9 - 2 * rank if rank is not None and not done_type else 2 if must else 2 * freq.get((tr, t), 0))
             s -= 3 if re.search(r'associate|lateral|mba|previous (firm|bank)|managing (analysts|a team)', k['question'], re.I) else 0
         else:
             s += 2.5 if re.search(MKT_STAPLES, k['question'], re.I) else 0
             s += 2 if re.search(r'market right now|current (state of the )?market', k['question'], re.I) else 0
             s += 0.5 if k.get('difficulty') == 'Basic' else 0
         s += 1.2 * math.log1p(k.get('asked_by', 0))
-        s += 0.4 if k['source'] != 'IB Vine' else 0
-        s += (1 if tr == 'behavioral' else 1.5) if (k.get('bank') in firms or k['topic'] in groups) else 0   # don't let a boost jump the must-know order
+        s += 0.4 if k['source'] not in ('IB Vine', 'UNC Finance Terminal') else 0
+        s += 1.0 if k['source'] == 'UNC Finance Terminal' else 0   # asked of UNC students: same pipeline as Dana
+        s += (1 if tr == 'behavioral' else 1.5) if ((set(k.get('banks') or [k.get('bank')]) & firms) or k['topic'] in groups or k.get('group', '') in groups) else 0   # don't let a boost jump the must-know order
         return s + rnd.random() * 0.6
 
     if '--debug' in args:
@@ -303,7 +317,7 @@ def plan(args):
             p['hint'] = f"New · {qtype(k)} · {k.get('difficulty') or '—'} · {who}"
         src = k['source'] + (f", {k['section']} p. {k['page']}" if k.get('page') else '')
         Q.append({'q': k['question'], 'tag': f"{label[p['track']]} · {k.get('topic') or qtype(k)}", 'level': k.get('difficulty', ''),
-                  'hint': p['hint'], 'concise': '', 'answer': k['answer'] + f"\n\nSource: {src}", 'track': p['track'],
+                  'hint': p['hint'], 'concise': '', 'needs_answer': not k['answer'].strip(), 'answer': k['answer'] + f"\n\nSource: {src}", 'track': p['track'],
                   'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
                   **({'basic_for': p['basic_for']} if p.get('basic_for') else {})})
     S = {'name': name, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': today.strftime('%B %Y'),
@@ -324,6 +338,8 @@ def build(path):
     S = json.load(open(path))
     miss = [i + 1 for i, q in enumerate(S['questions']) if not q.get('concise', '').strip()]
     if miss: sys.exit(f'write the concise answer for Q{miss} first')
+    noans = [i + 1 for i, q in enumerate(S['questions']) if not re.sub(r'Source:.*', '', q.get('answer', '')).strip()]
+    if noans: sys.exit(f'Q{noans} have no answer (UNC Finance Terminal cards come without one): write a full answer first')
     PS_DIR.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, str(HERE / 'build_qset.py'), str(path), str(PS_DIR), '--theme', S.get('theme', 'ibvine')], check=True)
     subprocess.run([sys.executable, str(HERE / 'build_question_bank.py')], check=True, stdout=subprocess.DEVNULL)
