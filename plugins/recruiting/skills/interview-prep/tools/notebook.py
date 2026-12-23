@@ -58,9 +58,8 @@ def cover_html(S, TH, kind, nq, marker=''):
         except Exception: pass
         sc = "font-family:'Helvetica Neue',Arial,sans-serif;font-size:8pt;letter-spacing:2pt;text-transform:uppercase"
         return (f'<div class="nbcover">{marker}<img src="{TH["cover_uri"]}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">'
-                f'<div style="position:absolute;inset:0 auto 0 0;width:.42in;background:linear-gradient(90deg,rgba(0,0,0,.16),rgba(255,255,255,.08) 60%,transparent)"></div>'
                 f'<div style="position:absolute;right:.75in;bottom:.7in;background:#FFFDF9;border-radius:6pt;padding:12pt 16pt;text-align:right;'
-                f'box-shadow:0 1.5pt 5pt rgba(0,0,0,.2);color:{TH.get("nb_ink", "#2A2726")}">'
+                f'color:{TH.get("nb_ink", "#2A2726")}">'
                 f'<div style="font-family:Didot,Georgia,serif;font-size:26pt;line-height:1;color:#2A2726">No. {n.group(1) if n else ""}</div>'
                 f'<div style="{sc};margin-top:6pt">{"Answer Key · " if kind != "Questions" else ""}Made {esc(made)}</div></div></div>')
     logo = f'<img src="{TH["logo_uri"]}" style="height:20pt">' if TH.get('logo_uri') else ''
@@ -136,12 +135,11 @@ def add_tabs(doc, TH, tabs, first_page=1):
             on = s <= cur <= e
             x0 = W - (44 if on else 30); y0 = top + k * (th + gap)
             r = fitz.Rect(x0, y0, W + 8, y0 + th)
-            if on: pg.draw_rect(r + (-1.5, 1.5, -1.5, 1.5), color=None, fill=(0, 0, 0), fill_opacity=.18, radius=.22)
+            if on and not glass: pg.draw_rect(r + (-1.5, 1.5, -1.5, 1.5), color=None, fill=(0, 0, 0), fill_opacity=.18, radius=.22)
             if glass:
-                pg.draw_rect(r, color=None, fill=rgb(cols[k]), fill_opacity=.82 if on else .6, radius=.22)
-                pg.draw_rect(fitz.Rect(r.x0 + 1.5, r.y0 + 1.5, W - 1, r.y0 + th * .42), color=None, fill=(1, 1, 1), fill_opacity=.38, radius=.3)  # sheen
-                pg.draw_rect(r, color=(1, 1, 1), width=.8, stroke_opacity=.95, fill=None, radius=.22)                                          # glass edge
-                pg.draw_rect(r + (0, 0, 0, 0), color=rgb(mix(cols[k], '#000000', .18)), width=.3, stroke_opacity=.35, fill=None, radius=.22)
+                # one see-through pastel shape with a thin edge in a slightly deeper shade; nothing drawn inside it
+                pg.draw_rect(r, color=rgb(mix(cols[k], '#000000', .12)), width=.5, stroke_opacity=.45,
+                             fill=rgb(cols[k]), fill_opacity=.85 if on else .62, radius=.22)
             else:
                 pg.draw_rect(r, color=None, fill=rgb(cols[k]), radius=.22)
             band = fitz.Rect(x0 + 2, y0 + 2, W - 1, y0 + th - 2)

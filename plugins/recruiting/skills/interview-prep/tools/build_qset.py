@@ -159,7 +159,7 @@ def src_chip(q):
     if c.startswith('WSMM') and not u: u = LOGOS.get('Wall Street Mastermind')
     img = f'<img src="{u}" alt="">' if u else ''
     if c == 'IB Vine' and TH.get('logo_ibv') is not False:
-        ibv = (TD / 'ibvine-logo.svg').as_uri(); return f'<span class="chip ibv"><img src="{ibv}" alt="IB Vine"></span>'
+        ibv = (TD / 'ibvine-chip.svg').as_uri(); return f'<span class="chip ibv"><img src="{ibv}" alt="IB Vine"></span>'
     return f'<span class="chip">{img}{html.escape(c)}</span>'
 
 
@@ -210,7 +210,7 @@ if missing:
 
 logo = f'<img class="logo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
 mini = f'<img class="minilogo" src="{TH["logo_uri"]}" alt="">' if TH['logo_uri'] else ''
-if TH.get('cover_uri'): mini = f'<span class="minilogo sw" style="background-image:url({TH["cover_uri"]})"></span>'
+if TH.get('cover_uri'): mini = ''   # Dana 2026-12-23: no print swatch in the page header
 run = (f'<div class="runhead"><span>{mini}{fmt(S["runhead"])}</span><span>{fmt(S.get("date", ""))}</span></div>')
 rows = [f'<tr><td>{i}</td><td>{fmt(q.get("tag", ""))}</td><td>{fmt(q.get("level", ""))}</td></tr>' for i, q in enumerate(Q, 1)]
 HEAD = '<tr><th>#</th><th>Topic</th><th>Level</th></tr>'
