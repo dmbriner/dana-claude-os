@@ -9,11 +9,16 @@ Sources (under <career_root>/Technicals/Guides/, owned copies; content stays loc
   Mergers & Inquiries/Core Technicals/M&I - N *.pdf       same numbered-bold format (BIWS Interview Guide)
   Mergers & Inquiries/Groups & Products/*.pdf             web articles: only explicit interview questions
   Mergers & Inquiries/Interview Skills/*.pdf              web articles: QUESTION:/ANSWER:, Q:/A:, or question lists
+  Books/WSMM - *.pdf                                      500 Question Guide (numbered cards, FOUNDATIONAL/CORE = Basic,
+                                                          ADVANCED/ELITE = Advanced) + group guides ("Top ... Questions")
+  Books/Wall Street Prep - The Red Book.pdf               red bold questions (the "IB Interview Questions" PDF is the same file)
+  Books/Pignataro - ... .pdf                              scanned: OCR'd in full; answers paired from each chapter's key
+  Books/Rosenbaum & Pearl - Investment Banking Workbook   exercises + multiple choice paired with the answer key
 Image-only pages get OCR'd with macOS Vision (make-pdf's pdftool helper) so nothing scanned is missed.
 
 Output: <career_root>/Technicals/Question Bank/
   Guide Bank/guide_bank.json   list of cards: id, source, section, page, track, topic, difficulty,
-                               question, answer, fp, dup_of_ibvine
+                               question, answer, fp, dup_of_ibvine, dup_of_guide (repeat of an earlier card)
   Guide Bank/Guide Bank.xlsx   All sheet + one sheet per source
   question_bank.db             `guides` table replaced (no other table touched)
 """
@@ -41,7 +46,7 @@ QB = CF / 'Technicals' / 'Question Bank'
 OUT = QB / 'Guide Bank'
 IBVINE = QB / 'IB Vine Bank' / 'ibvine_bank.json'
 DB = QB / 'question_bank.db'
-COLS = ['id', 'source', 'section', 'page', 'track', 'topic', 'difficulty', 'question', 'answer', 'fp', 'dup_of_ibvine']
+COLS = ['id', 'source', 'section', 'page', 'track', 'topic', 'difficulty', 'question', 'answer', 'fp', 'dup_of_ibvine', 'dup_of_guide']
 
 # ---------------------------------------------------------------- topic / track helpers
 TOPIC_KW = [  # first match wins; used where the guide's section doesn't name the topic
@@ -137,6 +142,38 @@ def ocr_pages(pdf, doc, pages):
     else:
         print(f'  OCR returned nothing for {pdf.name} pages {[p + 1 for p in pages]}')
     return got
+
+
+def ocr_full(pdf, dpi=200):
+    """OCR every page of a scanned PDF (macOS Vision via make-pdf's helper). Returns {page_index: [line dicts with
+    text + box (x, y-from-bottom, w, h, normalized)]}. Cached in Guide Bank/.ocr/<name>.json by file mtime."""
+    cdir = OUT / '.ocr'
+    cache_f = cdir / (pdf.stem + '.json')
+    key = int(pdf.stat().st_mtime)
+    if cache_f.exists():
+        c = json.load(open(cache_f))
+        if c.get('mtime') == key and len(c.get('pages', {})) == len(fitz.open(pdf)):
+            return {int(k): v for k, v in c['pages'].items()}
+    sys.path.insert(0, str(ROOT / 'plugins' / 'personal-admin' / 'skills' / 'make-pdf'))
+    import make_pdf, tempfile
+    doc = fitz.open(pdf)
+    pages = {}
+    cdir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        for start in range(0, len(doc), 20):
+            idx = list(range(start, min(start + 20, len(doc))))
+            pngs = []
+            for i in idx:
+                f = Path(tmp) / f'p{i:04d}.png'
+                doc[i].get_pixmap(dpi=dpi).save(str(f))
+                pngs.append(f)
+            for i, r in zip(idx, make_pdf.ocr_images(pngs)):
+                pages[i] = r.get('lines', [])
+            for f in pngs:
+                f.unlink()
+            print(f'  OCR {pdf.name}: {len(pages)}/{len(doc)} pages', file=sys.stderr)
+    json.dump(dict(mtime=key, pages=pages), open(cache_f, 'w'))
+    return pages
 
 
 # ---------------------------------------------------------------- format 1: numbered bold questions (books)
@@ -529,6 +566,562 @@ def parse_web(pdf, spec):
     return cards
 
 
+# ---------------------------------------------------------------- format 3: Wall Street Mastermind 500 Question Guide
+WSMM_DIFF = {'FOUNDATIONAL': 'Basic', 'CORE': 'Basic', 'ADVANCED': 'Advanced', 'ELITE': 'Advanced'}
+WSMM500_TOPIC = {1: 'Accounting', 2: 'Enterprise & Equity Value', 3: 'Valuation', 4: 'Merger Model (M&A)', 5: 'Leveraged Buyouts (LBOs)'}
+
+
+def render_rows(items):
+    """items: (x, y, text, is_label) answer lines. Label rows ('Income statement' | text) become 'Label: text'."""
+    rows = []
+    for it in items:
+        if rows and abs(it[1] - rows[-1][0][1]) < 2.5:
+            rows[-1].append(it)
+        else:
+            rows.append([it])
+    out, last_y = [], None
+    for row in rows:
+        row.sort(key=lambda r: r[0])
+        x, y = row[0][0], row[0][1]
+        if row[0][3]:  # label row
+            label = row[0][2].strip().rstrip(':')
+            rest = ' '.join(r[2].strip() for r in row[1:])
+            out.append((f'{label}: {rest}'.strip() if rest else label + ':', True))
+        else:
+            text = ' | '.join(r[2].strip() for r in row)
+            brk = last_y is None or y - last_y > 17 or x < 100 and out and out[-1][0].endswith(('.', ':')) and y - last_y > 14
+            out.append((text, brk))
+        last_y = y
+    # glue "Label:" rows that were alone onto the following text
+    res = []
+    for t, brk in out:
+        if res and res[-1][0].endswith(':') and len(res[-1][0]) < 40 and not brk:
+            res[-1] = (res[-1][0] + ' ' + t, res[-1][1])
+        else:
+            res.append((t, brk))
+    return join_lines(res)
+
+
+def parse_wsmm500(pdf, source):
+    doc = fitz.open(pdf)
+    cards, cur, expected, section, secno, mode = [], None, 1, '', 0, None
+
+    def flush():
+        nonlocal cur
+        if cur and cur['q']:
+            q = ' '.join(cur['q'])
+            a = render_rows(cur['a'])
+            diff = WSMM_DIFF.get(cur['label'], judge_difficulty(q, a))
+            topic = WSMM500_TOPIC.get(secno, 'Valuation')
+            if secno == 3:
+                topic = 'DCF' if re.search(r'\bdcf|discounted cash|wacc|terminal value|cost of (equity|capital)|beta|free cash flow', q, re.I) else 'Valuation'
+            cards.append(dict(source=source, section=section, page=cur['page'], track='technical', topic=topic,
+                              difficulty=diff, question=q, answer=a))
+        cur = None
+
+    for pn, page in enumerate(doc):
+        for b in page.get_text('dict', sort=True)['blocks']:
+            for l in b.get('lines', []):
+                sp = [s for s in l['spans'] if s['text'].strip()]
+                if not sp:
+                    continue
+                s0 = sp[0]
+                t = ''.join(s['text'] for s in l['spans']).replace(' ', ' ').strip()
+                x, y = l['bbox'][0], l['bbox'][1]
+                if s0['size'] <= 7.6 and (y < 45 or y > 740):
+                    m = re.search(r'Section (\d): (.+)', t)
+                    if m:
+                        secno, section = int(m.group(1)), f'Section {m.group(1)}: {m.group(2).strip()}'
+                    continue
+                if s0['font'].startswith('NoeDisplay') and s0['size'] > 20:
+                    flush(); mode = None
+                    continue
+                if 'S E C T I O N' in t or re.match(r'^([A-Z] ){5,}', t):
+                    flush(); mode = None
+                    m = re.search(r'S E C T I O N\s+(\d)', t)
+                    if m:
+                        secno = int(m.group(1))
+                    continue
+                if s0['font'].startswith('NoeDisplay') and 15 < s0['size'] < 17 and t.isdigit() and x < 90:
+                    if int(t) == expected:
+                        flush()
+                        cur = dict(q=[], a=[], page=pn + 1, label='')
+                        expected += 1
+                        mode = 'meta'
+                    continue
+                if cur is None:
+                    continue
+                if s0['font'] == 'Poppins-SemiBold' and abs(s0['size'] - 7.0) < 0.2:
+                    cur['label'] = t.split()[0]
+                    continue
+                if mode in ('meta', 'q') and s0['font'] == 'Poppins-SemiBold' and 10 < s0['size'] < 11:
+                    cur['q'].append(t); mode = 'q'
+                    continue
+                if s0['size'] < 8.0 or s0['font'] == 'Poppins-Medium' and s0['size'] < 8.5:
+                    continue  # asked-at banks, tags, reporting badges, video links
+                mode = 'a'
+                is_label = s0['font'] == 'Poppins-SemiBold' and x < 100 and s0['size'] < 9 and len(sp) == 1
+                if s0['font'] == 'Poppins-SemiBold' and x < 100 and len(sp) > 1 and s0['size'] < 9:
+                    # "Cash flow statement Net income ..." label and text in one line
+                    t = sp[0]['text'].strip() + ': ' + ''.join(s['text'] for s in sp[1:]).strip()
+                cur['a'].append((x, y + pn * 1000, t, is_label))
+    flush()
+    if expected != 501:
+        print(f'  {source}: numbering stopped at {expected - 1}')
+    return cards
+
+
+# ---------------------------------------------------------------- format 4: Wall Street Mastermind group / recruiting guides
+WSMM_GROUP = {  # source -> (topic for technical questions, track for technical questions)
+    'WSMM - Industrials Banking': ('Industrials Group', 'technical'),
+    'WSMM - Consumer and Retail Banking': ('Consumer Retail Group', 'technical'),
+    'WSMM - Asset Management': ('Asset Management', 'markets'),
+    'WSMM - Stock Pitch Competition': ('Stock Pitch', 'markets'),
+}
+
+
+def parse_wsmm_group(pdf, source):
+    topic_tech, track_tech = WSMM_GROUP[source]
+    doc = fitz.open(pdf)
+    cards, cur, h2, h3, mode, prev_head = [], None, '', '', None, False
+
+    def flush():
+        nonlocal cur
+        if cur and cur['a']:
+            q = ' '.join(cur['q'])
+            a = join_lines(cur['a'])
+            beh = bool(re.search(r'Behavioral', cur['sec']))
+            if beh:
+                track, topic, diff = 'behavioral', 'Behavioral', 'Basic'
+            else:
+                track, topic, diff = track_tech, topic_tech, judge_difficulty(q, a)
+            cards.append(dict(source=source, section=cur['sec'], page=cur['page'], track=track, topic=topic,
+                              difficulty=diff, question=q, answer=a))
+        cur = None
+
+    for pn, page in enumerate(doc):
+        last_y = None
+        for b in page.get_text('dict', sort=True)['blocks']:
+            for l in b.get('lines', []):
+                sp = [s for s in l['spans'] if s['text'].strip()]
+                if not sp:
+                    continue
+                s0 = sp[0]
+                t = ''.join(s['text'] for s in l['spans']).replace(' ', ' ').strip()
+                y0, y1 = l['bbox'][1], l['bbox'][3]
+                if y0 < 45 or y0 > 735:
+                    continue  # running header / footer
+                bold = 'Bold' in s0['font']
+                if bold and s0['size'] >= 15:
+                    flush()
+                    h2 = (h2 + ' ' + t) if prev_head else t
+                    h3, mode, prev_head = '', ('q' if re.search(r'Top .*Questions', h2) else None), True
+                    continue
+                prev_head = False
+                if bold and 12.5 <= s0['size'] < 15:
+                    flush()
+                    h3 = t
+                    if re.search(r'Top .*Questions', h2):
+                        mode = 'skip' if t == 'Interview Tips' else 'q'
+                    elif re.search(r'strong interviewer will challenge', t, re.I):
+                        mode = 'inline'
+                    else:
+                        mode = None if mode == 'inline' else mode
+                    continue
+                sec = h2 + (f' › {h3}' if h3 and h3 != 'Interview Tips' else '')
+                if mode in ('q', 'skip') and bold and 10.8 < s0['size'] < 11.2:
+                    if cur and not cur['a']:
+                        cur['q'].append(t)
+                    else:
+                        flush()
+                        cur = dict(q=[t], a=[], page=pn + 1, sec=sec)
+                    mode = 'q'
+                    last_y = y1
+                    continue
+                if mode == 'q' and cur is not None:
+                    brk = last_y is None or y0 - last_y > 8
+                    cur['a'].append((('• ' + t[1:].strip()) if t.startswith('•') else t, brk))
+                    last_y = y1
+                    continue
+                if mode == 'inline':
+                    brk = last_y is None or y0 - last_y > 8
+                    last_y = y1
+                    m = re.match(r'^([^?]{8,200}\?)\s*(.*)$', t)
+                    if brk and m:
+                        flush()
+                        cur = dict(q=[m.group(1)], a=[(m.group(2), True)] if m.group(2) else [], page=pn + 1, sec=sec)
+                    elif cur is not None:
+                        if not cur['a'] and not brk:
+                            cur['q'][-1] += ' ' + t  # question still running onto the next line
+                            mm = re.match(r'^(.*\?)\s*(.*)$', cur['q'][-1])
+                            if mm and mm.group(2):
+                                cur['q'][-1] = mm.group(1); cur['a'].append((mm.group(2), True))
+                        elif brk and not m:
+                            flush(); mode = None
+                        else:
+                            cur['a'].append((t, False))
+    flush()
+    return cards
+
+
+# ---------------------------------------------------------------- format 5: Wall Street Prep "Red Book"
+RED = 16724540
+RB_TOPIC = [  # subsection -> (track, topic or None for keyword guess)
+    (r'Financial Statements|Financial Statement Analysis|Advanced Accounting', 'technical', 'Accounting'),
+    (r'Corporate Finance Theory', 'technical', None),
+    (r'Intrinsic Valuation', 'technical', 'DCF'),
+    (r'Relative Valuation', 'technical', 'Valuation'),
+    (r'M&A Concepts|Accretion', 'technical', 'Merger Model (M&A)'),
+    (r'Private Equity Investing|LBO Modeling', 'technical', 'Leveraged Buyouts (LBOs)'),
+    (r'Debt & Leveraged Finance', 'technical', 'Debt Capital Markets (DCM)'),
+    (r'Equity Financing', 'technical', 'Equity Capital Markets (ECM)'),
+    (r'General Market Knowledge', 'markets', 'Market Knowledge'),
+    (r'Hedge Fund', 'markets', 'Hedge Fund'),
+    (r'Sales & Trading', 'markets', 'Sales & Trading'),
+    (r'Software as a Service', 'technical', 'Technology Banking'),
+    (r'TMT', 'technical', 'TMT'),
+    (r'Financial Institutions', 'technical', 'Financial Institutions Group'),
+    (r'Healthcare', 'technical', 'Healthcare Group'),
+    (r'Consumer Products', 'technical', 'Consumer Retail Group'),
+    (r'Restructuring', 'technical', 'Restructuring / Distressed M&A'),
+    (r'REIT', 'technical', 'Real Estate, Gaming, & Lodging Group'),
+    (r'REPE', 'technical', 'Real Estate Private Equity (REPE)'),
+    (r'Industrials', 'technical', 'Industrials Group'),
+    (r'Oil & Gas', 'technical', 'Energy, Power & Renewables Group'),
+    (r'Personal Background|Firm Specific|Past Experiences|Elevator', 'behavioral', 'Behavioral'),
+]
+
+
+def parse_redbook(pdf, source):
+    doc = fitz.open(pdf)
+    cards, cur, sub = [], None, ''
+
+    def flush():
+        nonlocal cur
+        if cur and cur['q']:
+            q = ' '.join(cur['q'])
+            a = join_lines(cur['a'])
+            track, topic = 'technical', None
+            for rx, tr, tp in RB_TOPIC:
+                if re.search(rx, cur['sub']):
+                    track, topic = tr, tp
+                    break
+            if topic == 'TMT':
+                topic = 'Media & Telecom Group' if re.search(r'media|telecom|subscriber|cable|wireless|content|advertis|stream|tower|spectrum', q, re.I) else 'Technology Banking'
+            if topic is None:
+                topic = guess_topic(q, 'Valuation')
+            diff = 'Basic' if track == 'behavioral' else judge_difficulty(q, a)
+            if a:
+                cards.append(dict(source=source, section=cur['sub'], page=cur['page'], track=track, topic=topic,
+                                  difficulty=diff, question=q, answer=a))
+        cur = None
+
+    for pn, page in enumerate(doc):
+        if pn < 11:
+            continue
+        rows = []
+        for b in page.get_text('dict')['blocks']:
+            for l in b.get('lines', []):
+                sp = [s for s in l['spans'] if s['text'].strip()]
+                if not sp:
+                    continue
+                s0 = sp[0]
+                t = ''.join(s['text'] for s in l['spans']).strip()
+                x0, y0, y1 = l['bbox'][0], l['bbox'][1], l['bbox'][3]
+                if y0 < 60 or y0 > 735 or x0 > 440 or s0['font'].startswith('Arial') or s0['color'] == 16777215:
+                    continue  # running head, page number, video sidebar, spreadsheet screenshots, white table headers
+                rows.append(dict(x=x0, y0=y0, y1=y1, t=t, font=s0['font'], size=s0['size'], color=s0['color']))
+        rows.sort(key=lambda r: (round(r['y0']), r['x']))
+        last = None
+        for r in rows:
+            if r['font'].startswith('Cambria-Bold') and r['size'] >= 15.5:
+                flush(); sub = r['t']; last = None
+                continue
+            if r['font'] == 'Cambria-Bold' and abs(r['size'] - 11) < 0.15 and r['color'] == RED and r['x'] < 100:
+                if cur and not cur['a'] and last is not None and r['y0'] - last['y1'] < 8:
+                    cur['q'].append(r['t'])
+                else:
+                    flush()
+                    cur = dict(q=[r['t']], a=[], page=pn + 1, sub=sub)
+                last = r
+                continue
+            if cur is None:
+                continue
+            if last is not None and abs(r['y0'] - last['y0']) < 2 and cur['a']:
+                cur['a'][-1] = (cur['a'][-1][0] + ' | ' + r['t'], cur['a'][-1][1])  # table cell on the same row
+            else:
+                brk = last is None or r['y0'] - last['y1'] > 5 or r['font'].startswith('Cambria-Bold') or r['x'] < 70 and last['x'] > 70
+                cur['a'].append((r['t'], brk))
+            last = r
+        # questions never continue across pages, answers do
+    flush()
+    return cards
+
+
+# ---------------------------------------------------------------- format 6: Pignataro (scanned, OCR'd)
+PIG_PART = [(r'financial statements', 'Financial Statements', 'Accounting'), (r'valuation', 'Valuation', 'Valuation'),
+            (r'mergers', 'Mergers and Acquisitions', 'Merger Model (M&A)'), (r'leveraged buyouts', 'Leveraged Buyouts', 'Leveraged Buyouts (LBOs)')]
+PIG_Q = re.compile(r'^(\d{1,3}[AB]?)\)\s*(.*)$')
+PIG_WORKSHEET = re.compile(r'^(Final )?(Balance Sheet|Balance Shee|Income Statement|Cash Flow|Income Statement Cash Flow)$')
+
+
+def pig_lines(pdf):
+    pages = ocr_full(pdf)
+    out = []
+    for i in sorted(pages):
+        for l in sorted(pages[i], key=lambda l: (-round(l['box'][1] + l['box'][3], 3), l['box'][0])):
+            x, yb, w, h = l['box']
+            out.append(dict(page=i + 1, x=x, top=1 - (yb + h), text=l['text'].strip()))
+    return out
+
+
+def pig_answer_text(lines, question):
+    """Drop a restated question from the front, then lay statement tables out by column."""
+    qn = norm(question)
+    acc, start = '', 0
+    for i, l in enumerate(lines):
+        if not qn or not qn.startswith(norm(acc + ' ' + l['text'])[:max(10, min(len(qn), 30))]):
+            break
+        acc += ' ' + l['text']
+        start = i + 1
+        if len(norm(acc)) >= len(qn) - 3:
+            break
+    body = lines[start:]
+    heads = [l for l in body if PIG_WORKSHEET.match(l['text'])]
+    if len(body) > 40:  # a spreadsheet solution (case study): keep its rows, cells joined with ' | '
+        rows = []
+        for l in sorted(body, key=lambda l: (l['page'], l['top'], l['x'])):
+            if rows and rows[-1][0]['page'] == l['page'] and abs(l['top'] - rows[-1][0]['top']) < 0.007:
+                rows[-1].append(l)
+            else:
+                rows.append([l])
+        return join_lines([(' | '.join(c['text'] for c in sorted(r, key=lambda c: c['x'])), True) for r in rows])
+    if heads:
+        cols = collections.OrderedDict((('Income Statement', []), ('Cash Flow', []), ('Balance Sheet', [])))
+        other, prose = [], []
+        for l in body:
+            if PIG_WORKSHEET.match(l['text']):
+                continue
+            if len(l['text']) > 55:
+                prose.append((l['text'], False))
+            elif l['x'] < 0.30:
+                cols['Income Statement'].append(l['text'])
+            elif l['x'] < 0.55:
+                cols['Cash Flow'].append(l['text'])
+            elif l['x'] < 0.85:
+                cols['Balance Sheet'].append(l['text'])
+            else:
+                other.append(l['text'])
+        if all(h['text'].startswith('Final') for h in heads):
+            cols = collections.OrderedDict([('Final Balance Sheet', sum(cols.values(), []))])
+        parts = [f'{k}: ' + '; '.join(v) for k, v in cols.items() if v]
+        return '\n\n'.join(([join_lines(prose)] if prose else []) + parts + other)
+    return join_lines([(l['text'], False) for l in body])
+
+
+def parse_pignataro(pdf, source):
+    lines = pig_lines(pdf)
+    part, part_topic, mode = None, None, 'q'
+    entries = collections.OrderedDict()  # (part, num) -> dict(q_lines, a_lines (q mode), ans_lines (answer mode), page)
+    cur = None
+    for l in lines:
+        t = l['text']
+        if re.fullmatch(r'[xvil]{1,4}|\d{1,3}', t, re.I):
+            continue  # page numbers
+        low = t.lower()
+        if len(t) < 45 and (l['top'] < 0.08 or l['top'] > 0.93 or re.search(r'questions$|^answers$|^cha?r?pter', low)):
+            for rx, name, tp in PIG_PART:
+                if re.search(rx, low):
+                    if name != part:
+                        mode = 'q'  # a new part starts with its questions
+                    part, part_topic = name, tp
+            if low == 'answers':
+                mode = 'a'
+            if re.match(r'^cha?[pr]ter', low):
+                mode = 'q'
+            continue
+        m = PIG_Q.match(t)
+        if m and part:
+            num = m.group(1)
+            key = (part, num)
+            e = entries.setdefault(key, dict(q=[], a=[], ans=[], page=l['page'], part=part, topic=part_topic, done=False))
+            if mode == 'q':
+                first, rest = m.group(2), None
+                mm = re.match(r'^(.*?[?？])\s+(\S.*)$', first) or re.match(r'^(.*?\.)\s+((?:The|A|An|It|This) .*)$', first)
+                if mm:
+                    first, rest = mm.group(1), mm.group(2)
+                e['q'], e['a'], e['page'], e['done'] = [first], ([dict(l, text=rest)] if rest else []), l['page'], True
+                cur = (e, 'qa')
+            else:
+                e['ans'] = [dict(l, text=m.group(2))]
+                cur = (e, 'ans')
+            continue
+        if cur is None:
+            continue
+        e, kind = cur
+        if kind == 'qa':
+            if PIG_WORKSHEET.match(t):
+                continue
+            if not e['a'] and not re.search(r'[?？.)]$', ' '.join(e['q'])) and len(e['q']) < 6:
+                mm = re.match(r'^(.*?[?？.])\s+([A-Z].*)$', t)  # question ends mid-line, answer starts on it
+                if mm:
+                    e['q'].append(mm.group(1)); e['a'].append(dict(l, text=mm.group(2)))
+                else:
+                    e['q'].append(t)
+            elif not e['a'] and (re.match(r'^[a-e]\.\s', t) and len(t) < 70 or t.startswith('Assume ')):
+                e['q'].append(t)
+            else:
+                e['a'].append(l)
+        else:
+            e['ans'].append(l)
+    cards = []
+    for (part, num), e in entries.items():
+        if not e['q'] and e['ans']:  # only in the answer key: it restates the question first
+            k = next((i for i, l in enumerate(e['ans'][:6]) if re.search(r'[?？]$', l['text'])), None)
+            if k is None:
+                continue
+            e['q'] = [l['text'] for l in e['ans'][:k + 1]]
+            e['ans'] = e['ans'][k + 1:]
+        if not e['q']:
+            continue
+        if not re.search(r'[?？]', ' '.join(e['q'])):  # multi-sentence case setup: pull lines up to its '?'
+            k = next((i + 1 for i, l in enumerate(e['a'][:12]) if re.search(r'[?？]$', l['text'])), None)
+            if k is None and e['ans'] and e['a']:
+                k = len(e['a'])  # a case setup with its solution in the answer key: the whole setup is the question
+            if k:
+                e['q'] += [l['text'] for l in e['a'][:k]]
+                e['a'] = e['a'][k:]
+        q = re.sub(r'\s+', ' ', ' '.join(e['q'])).strip()
+        a = join_lines([(l['text'], False) for l in e['a']]) if e['a'] else ''
+        if e['ans']:
+            ans = e['ans']
+            if norm(ans[0]['text'])[:20] == norm(q)[:20]:
+                # the answer key restates the full question (with its assumptions): use that wording
+                k = next((i for i, l in enumerate(ans) if PIG_WORKSHEET.match(l['text'])), None)
+                if k is None:  # case studies run several sentences: end the question at its '?' when there is one
+                    k = next((i + 1 for i, l in enumerate(ans[:12]) if re.search(r'[?？]$', l['text'])), None) or \
+                        next((i + 1 for i, l in enumerate(ans[:6]) if re.search(r'[.]$', l['text'])), 1)
+                q = re.sub(r'(\w)- (\w)', r'\1\2', re.sub(r'\s+', ' ', ' '.join(l['text'] for l in ans[:k]))).strip()
+                a = pig_answer_text(ans[k:], '')
+            else:
+                extra = pig_answer_text(ans, q)
+                a = (a + '\n\n' + extra).strip() if a and len(a) > 40 else extra
+        if len(a) < 3:
+            continue
+        cards.append(dict(source=source, section=f'{part} Questions', page=e['page'], track='technical', topic=e['topic'],
+                          difficulty=judge_difficulty(q, a), question=f'{q}', answer=a))
+    return cards
+
+
+# ---------------------------------------------------------------- format 7: Rosenbaum & Pearl Workbook (questions + answer key)
+WB_TOPIC = {1: 'Valuation', 2: 'Valuation', 3: 'DCF', 4: 'Leveraged Buyouts (LBOs)', 5: 'Leveraged Buyouts (LBOs)',
+            6: 'Merger Model (M&A)', 7: 'Merger Model (M&A)', 8: 'Equity Capital Markets (ECM)', 9: 'Equity Capital Markets (ECM)'}
+WB_NUM = re.compile(r'^(\d{1,3})\)\s+(.*)$')
+
+
+def wb_render(rows):
+    """rows: dicts with x, y, t, table. Body text joins normally; table text (Helvetica) becomes ' | '-joined rows."""
+    out, trow, ty = [], [], None
+
+    def flush_table():
+        nonlocal trow
+        if trow:
+            cells = [c for c in sorted(trow, key=lambda c: c['x']) if not (len(c['t']) <= 2 and c['t'].isalpha())]
+            if cells and sum(len(c['t']) <= 2 for c in cells) > len(cells) / 2:
+                cells = []  # rotated column headers split into single characters
+            if cells:
+                out.append((' | '.join(c['t'] for c in cells), True))
+            trow = []
+
+    for r in rows:
+        if r['table']:
+            if trow and abs(r['y'] - ty) > 2.5:
+                flush_table()
+            trow.append(r); ty = r['y']
+            continue
+        flush_table()
+        t = r['t']
+        if re.fullmatch(r'_+', t):
+            continue
+        brk = bool(re.match(r'^([a-h]|[IVX]{1,4}|[A-E])\.\s', t)) or t.startswith('■')
+        if t.startswith('■'):
+            t = '• ' + t[1:].strip()
+        out.append((t, brk))
+    flush_table()
+    return join_lines(out)
+
+
+def parse_workbook(pdf, source):
+    doc = fitz.open(pdf)
+    chap, mode, cur = 0, None, None
+    qs, ans = {}, {}
+    for pn, page in enumerate(doc):
+        items = []
+        for b in page.get_text('dict')['blocks']:
+            for l in b.get('lines', []):
+                sp = [s for s in l['spans'] if s['text'].strip()]
+                if not sp:
+                    continue
+                s0 = sp[0]
+                t = ''.join(s['text'] for s in l['spans']).replace('\t', ' ').replace('­', '').strip()
+                items.append(dict(x=l['bbox'][0], y=l['bbox'][1], t=re.sub(r'\s+', ' ', t), font=s0['font'], size=s0['size']))
+        if any(it['font'].startswith('HelveticaLTStd-Comp') and it['size'] >= 20 for it in items):
+            # chapter opener page (big title, questions start here); the intro page has a big title too
+            n = next((int(m.group(1)) for it in items for m in [re.fullmatch(r'CHAPTER (\d+)', it['t'])] if m), None)
+            chap, mode, cur = (n if n else chap), ('q' if n else None), None
+        for it in items:
+            m = re.match(r'^CHAPTER (\d+)(?: (QUESTIONS|ANSWERS))?', it['t'])
+            if m and it['y'] < 60:
+                chap = int(m.group(1))
+                if m.group(2):
+                    mode = 'q' if m.group(2) == 'QUESTIONS' else 'a'
+            if re.match(r'^CHAPTER \d+ ANSWERS AND RATIONALE', it['t']):
+                mode = 'a'
+        hgt = page.rect.height
+        body = [it for it in items if not (re.match(r'HelveticaLTStd-(Cond|Comp)', it['font']) and (it['y'] < 60 or it['y'] > hgt - 75 or it['size'] >= 20))]
+        body = [it for it in body if not re.match(r'^CHAPTER \d+', it['t']) and it['t'] != '■']
+        body.sort(key=lambda it: (round(it['y']), it['x']))
+        for it in body:
+            it['table'] = it['font'].startswith('Helvetica')
+            m = WB_NUM.match(it['t']) if not it['table'] and it['x'] < 90 else None
+            if m and mode in ('q', 'a') and chap:
+                store = qs if mode == 'q' else ans
+                cur = store[(chap, int(m.group(1)))] = dict(rows=[dict(it, t=m.group(2))], page=pn + 1)
+                continue
+            if cur is not None and mode in ('q', 'a'):
+                cur['rows'].append(it)
+        if mode is None:
+            cur = None
+    cards = []
+    for (ch, n), q in sorted(qs.items()):
+        a = ans.get((ch, n))
+        if not a:
+            continue
+        qt, at = wb_render(q['rows']), wb_render(a['rows'])
+        mc = re.match(r'^([A-E])\.\s', at)
+        if mc:  # multiple choice: lead the answer with the letter
+            at = f'Answer: {mc.group(1)}. ' + at[3:].strip()
+        topic = WB_TOPIC.get(ch, 'Valuation')
+        cards.append(dict(source=source, section=f'Chapter {ch}', page=q['page'], track='technical', topic=topic,
+                          difficulty=judge_difficulty(qt, at), question=qt.replace('\n\n', '\n'), answer=at))
+    return cards
+
+
+NEW_BOOKS = [  # (file in Books/, source name, parser)
+    ('WSMM - The Investment Banking 500 Question Guide (2026).pdf', 'WSMM - 500 Question Guide', parse_wsmm500),
+    ('Wall Street Prep - The Red Book.pdf', 'Wall Street Prep - Red Book', parse_redbook),
+    ('Pignataro - The Technical Interview Guide to Investment Banking.pdf', 'Pignataro - Technical Interview Guide', parse_pignataro),
+    ('Rosenbaum & Pearl - Investment Banking Workbook.pdf', 'Rosenbaum & Pearl - Workbook', parse_workbook),
+    ('WSMM - The Ultimate Industrials Banking Recruiting Guide (2026).pdf', 'WSMM - Industrials Banking', parse_wsmm_group),
+    ('WSMM - The Ultimate Consumer and Retail Banking Recruiting Guide (2026).pdf', 'WSMM - Consumer and Retail Banking', parse_wsmm_group),
+    ('WSMM - The Ultimate Asset Management Recruiting Guide (2026).pdf', 'WSMM - Asset Management', parse_wsmm_group),
+    ('WSMM - The Ultimate Stock Pitch Competition Recruiting Guide (2026).pdf', 'WSMM - Stock Pitch Competition', parse_wsmm_group),
+]
+SKIP_BOOKS = {
+    'Wall Street Prep - IB Interview Questions.pdf': 'byte-identical copy of "Wall Street Prep - The Red Book.pdf"',
+}
+
+
 # ---------------------------------------------------------------- build
 def guide_files():
     yield GUIDES / 'Books' / 'The 400 Question Guide.pdf', '400 Question Guide', 'book'
@@ -541,6 +1134,10 @@ def guide_files():
 
 CORE_TOPIC = {'1': 'Accounting', '2': 'Enterprise & Equity Value', '3': 'Valuation', '4': 'DCF',
               '5': 'Merger Model (M&A)', '6': 'Leveraged Buyouts (LBOs)', '7': 'Restructuring / Distressed M&A'}
+
+
+def numbers(s):
+    return set(re.findall(r'\d+(?:\.\d+)?', s))
 
 
 def tokens(s):
@@ -572,6 +1169,15 @@ def build(args):
                 cards.append(dict(source=source, section=c['section'], page=c['page'], track=track, topic=topic,
                                   difficulty=diff, question=c['question'], answer=c['answer']))
 
+    for fname, source, fn in NEW_BOOKS:
+        pdf = GUIDES / 'Books' / fname
+        if not pdf.exists():
+            skipped.append((source, f'file not found: Books/{fname}'))
+            continue
+        cards += fn(pdf, source)
+    for fname, why in SKIP_BOOKS.items():
+        skipped.append((fname[:-4], why))
+
     # ids: "g-" + fnv(question); a repeat of the same question gets a source-specific suffix so ids stay unique + stable
     seen = collections.Counter()
     ib = json.load(open(IBVINE)) if IBVINE.exists() else []
@@ -596,11 +1202,31 @@ def build(args):
             for w in t:
                 for i in index.get(w, ()):
                     cand[i] += 1
-            for i, inter in cand.items():
-                if inter / (len(t) + len(ib_tok[i]) - inter) >= 0.8:
+            nq = numbers(c['question'])
+            for i, inter in cand.items():  # same wording with different numbers is a different problem
+                if inter / (len(t) + len(ib_tok[i]) - inter) >= 0.8 and numbers(ib[i]['question']) == nq:
                     dup = True
                     break
         c['dup_of_ibvine'] = dup
+    # dup_of_guide: the same (or a near-identical, Jaccard >= 0.8) question already appeared earlier in the bank
+    g_fp, g_tok, g_num, g_index = set(), [], [], collections.defaultdict(set)
+    for c in cards:
+        t = tokens(c['question'])
+        dup = c['fp'] in g_fp
+        if not dup and t:
+            cand = collections.Counter()
+            for w in t:
+                for i in g_index.get(w, ()):
+                    cand[i] += 1
+            nq = numbers(c['question'])
+            dup = any(inter / (len(t) + len(g_tok[i]) - inter) >= 0.8 and g_num[i] == nq for i, inter in cand.items())
+        c['dup_of_guide'] = dup
+        if not dup:
+            g_fp.add(c['fp'])
+            for w in t:
+                g_index[w].add(len(g_tok))
+            g_tok.append(t)
+            g_num.append(numbers(c['question']))
     cards = [{k: c[k] for k in COLS} for c in cards]
     return cards, skipped
 
@@ -613,7 +1239,7 @@ def write(cards):
     from openpyxl.styles import Alignment, Font
     wb = Workbook()
     wb.remove(wb.active)
-    widths = dict(id=13, source=24, section=34, page=6, track=11, topic=24, difficulty=10, question=60, answer=90, fp=10, dup_of_ibvine=8)
+    widths = dict(id=13, source=24, section=34, page=6, track=11, topic=24, difficulty=10, question=60, answer=90, fp=10, dup_of_ibvine=8, dup_of_guide=8)
 
     def sheet(name, rows):
         ws = wb.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', name)[:31])
@@ -637,20 +1263,22 @@ def write(cards):
 
     con = sqlite3.connect(DB)
     con.executescript('DROP TABLE IF EXISTS guides; CREATE TABLE guides(id TEXT PRIMARY KEY, source TEXT, section TEXT, '
-                      'page INT, track TEXT, topic TEXT, difficulty TEXT, question TEXT, answer TEXT, fp TEXT, dup_of_ibvine INT);')
-    con.executemany('INSERT INTO guides VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                    [tuple(int(c[k]) if k == 'dup_of_ibvine' else c[k] for k in COLS) for c in cards])
+                      'page INT, track TEXT, topic TEXT, difficulty TEXT, question TEXT, answer TEXT, fp TEXT, dup_of_ibvine INT, dup_of_guide INT);')
+    con.executemany('INSERT INTO guides VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                    [tuple(int(c[k]) if k.startswith('dup_of') else c[k] for k in COLS) for c in cards])
     con.commit()
     con.close()
 
 
 def report(cards, skipped, sample):
-    print(f'\nGuide Bank: {len(cards)} cards, {sum(c["dup_of_ibvine"] for c in cards)} duplicate an IB Vine card')
+    print(f'\nGuide Bank: {len(cards)} cards, {sum(c["dup_of_ibvine"] for c in cards)} duplicate an IB Vine card, '
+          f'{sum(c["dup_of_guide"] for c in cards)} repeat an earlier Guide Bank card, '
+          f'{sum(not c["dup_of_ibvine"] and not c["dup_of_guide"] for c in cards)} unique')
     by = collections.OrderedDict()
     for c in cards:
         by.setdefault(c['source'], []).append(c)
     for src, cs in by.items():
-        print(f'  {src:45s} {len(cs):4d}   dup IB Vine {sum(c["dup_of_ibvine"] for c in cs):3d}')
+        print(f'  {src:45s} {len(cs):5d}   dup IB Vine {sum(c["dup_of_ibvine"] for c in cs):3d}   dup Guide Bank {sum(c["dup_of_guide"] for c in cs):4d}')
     print('  by track:      ' + ', '.join(f'{k} {v}' for k, v in collections.Counter(c['track'] for c in cards).most_common()))
     print('  by difficulty: ' + ', '.join(f'{k} {v}' for k, v in collections.Counter(c['difficulty'] for c in cards).most_common()))
     print('  by topic:      ' + ', '.join(f'{k} {v}' for k, v in collections.Counter(c['topic'] for c in cards).most_common()))
