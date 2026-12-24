@@ -347,6 +347,12 @@ for i, q in enumerate(Q, 1):
              + srclist(q, i) + f'<span class="mk">[[e{i}]]</span></div>')
 for j, q in enumerate(KO):
     K.append(f'<div class="q"><span class="mk">[[ko{j}]]</span><h3>{fmt(q.get("tag", ""))}</h3><div class="sol">{paras(q["answer"])}</div></div>')
+MF = S.get('math_facts') or []   # Math Facts drill (Dana, 2026-12-23): formulas, rules of thumb, mental math; not question slots
+if MF:
+    K.append(f'<div class="q full page mf"><span class="mk">[[math]]</span>{run}<h3>Math Facts <span>[answer in the right column, then check the next page]</span></h3>'
+             '<table class="mft">' + ''.join(f'<tr><td class="n">{j}</td><td class="p">{fmt(x["p"])}</td><td class="w"></td></tr>' for j, x in enumerate(MF, 1)) + '</table></div>')
+    K.append(f'<div class="q full page mf">{run}<h3>Math Facts <span>[answers]</span></h3>'
+             '<table class="mft">' + ''.join(f'<tr><td class="n">{j}</td><td class="p">{fmt(x["p"])}</td><td class="a">{fmt(x["a"])}</td></tr>' for j, x in enumerate(MF, 1)) + '</table></div>')
 if NOTEBOOK:
     K[1] = nb.cover_html(S, TH, 'Answer Key', len(Q), '<span class="mk">[[key]]</span>') if SPLIT else f'<div class="keycover"><span class="mk">[[key]]</span>{logo}<p class="kicker">{fmt(S["course"])}</p><h2>Answers</h2><p class="kt">{fmt(S["title"])}</p></div>'
     K.append(f'<div class="q full page"><span class="mk">[[notes]]</span>{run}<h3>Notes</h3><div class="work">' + '<div class="ln"></div>' * XL + '</div></div>')
@@ -372,6 +378,8 @@ table.ctoc td{text-align:left}table.ctoc tr.sec td{font-weight:bold;font-size:10
 .lbl{font-size:8.5pt;letter-spacing:1.2pt;text-transform:uppercase;font-weight:bold;margin:0 0 3pt!important}
 .comp .lbl{margin-top:4pt!important}
 .cover .logo,.keycover .logo{display:block;margin:0 auto 18pt;height:44pt}
+.q.mf{break-before:page}table.mft{width:100%;border-collapse:collapse;font-size:10pt;margin-top:8pt}table.mft td{padding:9pt 5pt;border-bottom:.5pt solid #ddd;vertical-align:top}
+table.mft td.n{width:16pt;color:#999}table.mft td.p{width:52%}table.mft td.w{border-left:.5pt dashed #ccc}table.mft td.a{font-weight:600}
 .srcs{margin:10pt 0 0;padding-top:6pt;border-top:.5pt solid #ccc;font-size:9pt}.srcs ol{margin:2pt 0 0 14pt;padding:0}
 .runhead span{display:flex;align-items:center}.minilogo{height:13pt;margin-right:8pt;padding-right:8pt;border-right:.6pt solid #ccc}
 .minilogo.sw{display:inline-block;width:30pt;height:11pt;padding:0;border:none;border-radius:2pt;background-size:cover;background-position:center}
@@ -446,7 +454,7 @@ else:
 def markers(path):
     pg = {}; dd = fitz.open(path)
     for pno in range(len(dd)):
-        for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key|notes)\]\]', dd[pno].get_text()):
+        for m in re.findall(r'\[\[(q\d+|k\d+|e\d+|ko\d+|key|notes|math)\]\]', dd[pno].get_text()):
             pg.setdefault(m, pno + 1)
     dd.close(); return pg
 render(page_html(None), pdf)
@@ -472,10 +480,11 @@ def tabs_for(pages, npages, keydoc=False):
         if PERQ: units.append(([f'{"A" if keydoc else "Q"}{i}', tab_label(q)], pages[pre + str(i)]))
         elif not units or units[-1][2] != sec_of(q): units.append((nb.wrap(q.get('tab') or sec_short(sec_of(q)), 3, 16), pages[pre + str(i)], sec_of(q)))
     units = [(u[0], u[1]) for u in units]
-    ends = sorted({u[1] for u in units} | ({pages['key']} if 'key' in pages and not keydoc and not SPLIT else set()) | ({pages['notes']} if 'notes' in pages else set()) | {npages + 1})
+    ends = sorted({u[1] for u in units} | ({pages['key']} if 'key' in pages and not keydoc and not SPLIT else set()) | ({pages['notes']} if 'notes' in pages else set()) | ({pages['math']} if 'math' in pages else set()) | {npages + 1})
     nxt = lambda s: min(x for x in ends if x > s) - 1
     tabs = [(l, st, nxt(st)) for l, st in units]
     if 'key' in pages and not SPLIT and not keydoc: tabs.append((['Answers'], pages['key'], nxt(pages['key'])))
+    if 'math' in pages: tabs.append((['Math'], pages['math'], nxt(pages['math'])))
     if 'notes' in pages: tabs.append((['Notes'], pages['notes'], npages))
     if not keydoc: tabs.append((['Contents'], 2, (units[0][1] - 1) if units else 2))
     return tabs
@@ -500,6 +509,7 @@ if 'key' in pages:
     toc.append([1, 'Answer Key', pages['key']])
     for i, q in enumerate(Q, 1):
         if q.get('kind') != 'follow-up' and ('k' + str(i)) in pages: toc.append([2, f'A{i}. ' + re.sub(r'[*_]', '', q['q'])[:80], pages['k' + str(i)]])
+if 'math' in pages: toc.append([1, 'Math Facts', pages['math']])
 # attach source PDFs after each answer (last page of answer i = page holding its [[e{i}]] end marker)
 ends = {}  # answer index -> 1-based page after which its sources go (only with attach_sources)
 for i, q in enumerate(Q, 1):

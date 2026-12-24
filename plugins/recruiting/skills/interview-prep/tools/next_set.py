@@ -47,7 +47,9 @@ FOLLOWUPS = OUT / 'follow_ups.json'   # Dana's own questions -> bank cards that 
 FOLLOWUP_CAP = 2
 UFS = OUT / 'UFS Bank' / 'ufs_bank.json'   # UNC Finance Terminal: questions UNC students were asked (no answers)
 MIX = {'technical': 6, 'markets': 2, 'behavioral': 2}
-REPEAT_CAP = {'technical': 3, 'markets': 1, 'behavioral': 1}   # + at most 1 back-to-basics: >= 2 new technical, >= 4 new overall
+EXPLORE = {'technical': 2, 'markets': 1, 'behavioral': 0}   # slots kept for brand-new territory, unrelated to anything Dana asked or missed (Dana, 2026-12-23)
+MATH_FACTS = OUT / 'math_facts.json'   # the "Math Facts" drill at the end of each set (formulas, rules of thumb, mental math); never question slots
+REPEAT_CAP = {'technical': 2, 'markets': 1, 'behavioral': 1}   # technical: 2 repeats + <=1 back-to-basics + 1 follow-up + 2 new-territory
 MUST_ORDER = ['Failure / mistake', 'Tell me about yourself / resume walk', 'Why banking', 'Strengths / weaknesses', 'Why this firm',
               'Leadership', 'Teamwork / conflict', 'What bankers do']
 FIRST_NEW_SET = 18  # Problem Sets 1-17 were the prebuilt IB Vine ones
@@ -220,6 +222,20 @@ def backfill(path):
 def name_of(n): return f'Problem Set {n}'
 
 
+def pick_facts(c, N, rnd, k=8):
+    """8 drills for the Math Facts page: up to 4 tied to concepts she has missed or been shaky on lately, the rest at random,
+    skipping any used in the last 2 sets."""
+    if not MATH_FACTS.exists(): return []
+    F = json.load(open(MATH_FACTS)); recent = set()
+    for f in new_set_files()[-2:]: recent |= {x['p'] for x in json.load(open(f)).get('math_facts', [])}
+    weak_c = ' '.join(r[0] or '' for r in c.execute("SELECT concept FROM scores WHERE result IN ('wrong','shaky') ORDER BY date DESC LIMIT 40")).lower()
+    pool = [x for x in F if x['p'] not in recent] or F
+    tied = [x for x in pool if any(t.lower() in weak_c for t in x.get('tags', []))]
+    rnd.shuffle(tied); out = tied[:4]
+    rest = [x for x in pool if x not in out]; rnd.shuffle(rest)
+    return [{'p': x['p'], 'a': x['a']} for x in out + rest[:k - len(out)]]
+
+
 def new_set_files():
     return sorted(DATA.glob('Problem Set *.json'), key=lambda f: int(re.search(r'(\d+)', f.stem).group(1))) if DATA.exists() else []
 
@@ -293,16 +309,28 @@ def plan(args):
         return r['misses'] + r.get('shaky', 0) * 0.5 + 3 * freq.get((r['track'], qtype(k)), 0) + 0.05 * r['overdue_days']
     sched.sort(key=rprio, reverse=True)
     for tr in MIX:
-        room = max(0, min(REPEAT_CAP[tr], MIX[tr] - sum(p['track'] == tr for p in picked)))
+        room = max(0, min(REPEAT_CAP[tr], MIX[tr] - EXPLORE[tr] - sum(p['track'] == tr for p in picked)))
         for r in [r for r in sched if r['track'] == tr and r['id'] not in used][:room]:
             card = byq.get(r['id']) or {'question': r['question'], 'answer': r['answer'], 'topic': r.get('category', ''), 'difficulty': '',
                                         'source': 'Question Bank', 'qid': r['id'], 'bank': '', 'track': tr}
             how = 'refresh of a must-know' if r['first_set'] == 'refresh' else f"{r['last_result']} on {r['last_seen']} ({r['first_set']})"
             take(card, 'repeat', f"Repeat: {how} · {r['concept'] or ''}".rstrip(' ·'), tr)
 
+    _cix = {k['qid']: j for j, k in enumerate(cards)}
+    _seen = [V[_cix[i]] for i in logged if i in _cix]
+    recent_beh = {beh_type(byq[i]['question'])[0] for i, ev in logged.items() if i in byq and byq[i]['track'] == 'behavioral'
+                  and (today - dt.date.fromisoformat(ev[-1][0])).days < 21}
+    _dup = {}
+    def near_dup(card):   # a reworded copy of something she has already done
+        q = card['qid']
+        if q not in _dup: _dup[q] = q in _cix and any(sim(V[_cix[q]], w) >= 0.6 for w in _seen)
+        return _dup[q]
+
     def fresh(card):
         return card['qid'] not in used and card['qid'] not in logged and card['qid'] not in recent and norm(card['question']) not in logged_norm \
             and not excluded(card['qid'], card['question'] + ' ' + card.get('topic', '') + ' ' + card.get('group', '')) \
+            and qtype(card) != 'Brain teasers' and 'Brain Teasers' not in card.get('topic', '') \
+            and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in recent_beh) and not near_dup(card) \
             and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in held_types)   # a held question's look-alikes wait too
 
     # 2. back to basics after a technical miss since the last set
@@ -314,7 +342,7 @@ def plan(args):
     misses.sort(key=mprio, reverse=True)
     nb = 0
     for i, cpt in misses:
-        if nb >= 1 or sum(p['track'] == 'technical' for p in picked) >= MIX['technical']: break
+        if nb >= 1 or sum(p['track'] == 'technical' for p in picked) >= MIX['technical'] - EXPLORE['technical']: break
         src = byq.get(i); txt = qtext.get(i, '')
         topic = src['topic'] if src else None
         vi = tfidf([{'question': txt}] + [k for k in cards if k['track'] == 'technical'])
@@ -358,10 +386,21 @@ def plan(args):
             if k['track'] == 'technical' and re.search(TECH_STAPLES, k['question'], re.I) and k['source'] != 'IB Vine':
                 print(f'  staple fresh={fresh(k)} logged={k["qid"] in logged} norm={norm(k["question"]) in logged_norm} {score(k):5.2f} {k["question"][:50]!r}')
     nfu = 0
+    cix = {k['qid']: j for j, k in enumerate(cards)}
+    seen_vecs = [V[cix[i]] for i in logged if i in cix]
+    fu_vecs = [V[cix[i]] for i in fu if i in cix]
+    def uncovered(k):   # a topic and question type she has never logged, and nothing close to a question she's done
+        if k['qid'] in fu or (k['track'] != 'technical' and topic_seen[k['topic']]): return False   # technical topics are too coarse (all 6 core ones are done): use similarity
+        v = V[cix[k['qid']]]
+        return all(sim(v, w) < 0.25 for w in seen_vecs + fu_vecs)
     for tr, n in MIX.items():
         have = sum(p['track'] == tr for p in picked)
         types_now = Counter(qtype(p['card']) for p in picked if p['track'] == tr); staples_now = 0
         ranked = sorted(((score(k), k) for k in cards if k['track'] == tr and fresh(k)), key=lambda x: -x[0])
+        pool = [k for _, k in ranked[:400] if uncovered(k) and not (tr == 'technical' and is_staple(k))][:25]
+        if '--debug' in args: print(f'  explore pool [{tr}]: {len(pool)}', [p['question'][:40] for p in pool[:6]])
+        for k in rnd.sample(pool, min(EXPLORE[tr], len(pool), n - have)):
+            take(k, 'new', '', tr, {'explore': True}); have += 1; types_now[qtype(k)] += 1
         if '--debug' in args:
             for s_, k in ranked[:12] + [x for x in ranked if x[1]['source'] != 'IB Vine'][:4]: print(f'  [{tr}] {s_:5.2f} {qtype(k)[:24]:24s} {k.get("difficulty",""):8s} ab={k.get("asked_by")} {k["question"][:70]!r}')
         for _, k in ranked:
@@ -388,7 +427,7 @@ def plan(args):
         k = p['card']
         if p['kind'] == 'new':
             who = f"asked in {k['asked_by']} source{'s' if k['asked_by'] != 1 else ''} (banks + guides)" if k.get('asked_by') else k.get('source', 'IB Vine')
-            p['hint'] = f"New · {qtype(k)} · {k.get('difficulty') or '—'} · {who}"
+            p['hint'] = f"{'New territory' if p.get('explore') else 'New'} · {qtype(k)} · {k.get('difficulty') or '—'} · {who}"
             if p.get('followup'): p['hint'] = f"Follow-up to your question: \"{p['followup'][:70]}\" · {qtype(k)} · {k.get('difficulty') or '—'}"
         src = k['source'] + (f", {k['section']} p. {k['page']}" if k.get('page') else '')
         Q.append({'q': k['question'], 'tag': f"{label[p['track']]} · {k.get('topic') or qtype(k)}", 'level': k.get('difficulty', ''),
@@ -396,7 +435,8 @@ def plan(args):
                   'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'collection': 'IB Vine' if k['source'] == 'IB Vine' else (k.get('collection') or k['source']), 'banks': k.get('firms', [])[:6],
                   'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
                   **({'basic_for': p['basic_for']} if p.get('basic_for') else {})})
-    S = {'name': name, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
+    facts = pick_facts(c, N, rnd)
+    S = {'name': name, 'math_facts': facts, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
          'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(),
          'note': f"{sum(q['kind'] == 'repeat' for q in Q)} repeats, {sum(q['kind'] == 'basic' for q in Q)} back-to-basics, "
                  f"{sum(q['kind'] == 'new' for q in Q)} new · 6 technical, 2 markets, 2 behavioral.",
