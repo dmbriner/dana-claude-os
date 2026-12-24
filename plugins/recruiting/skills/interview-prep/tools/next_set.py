@@ -377,6 +377,9 @@ def plan(args):
             rank = MUST_ORDER.index(t) if t in MUST_ORDER else None
             s += (9 - 2 * rank if rank is not None and not done_type else 2 if must else 2 * freq.get((tr, t), 0))
             s -= 3 if re.search(r'associate|lateral|mba|previous (firm|bank)|managing (analysts|a team)|over investment banking|instead of (investment )?banking', k['question'], re.I) else 0
+            s -= 4 if re.search(r'favou?rite (book|movie|show|food)', k['question'], re.I) else 0   # low-value filler
+            wf = re.match(r'why (?!not|do|did|are|is|you|this|us|our|finance|banking|ib|investment)([A-Z][\w&.\- ]+)\??$', k['question'].strip(), re.I)
+            s -= 4 if wf and not any(f.lower() in wf.group(1).lower() for f in firms) else 0   # "Why Evercore?" when she's interviewing elsewhere
         else:
             s += 2.5 if re.search(MKT_STAPLES, k['question'], re.I) else 0
             s += 2 if re.search(r'market right now|current (state of the )?market', k['question'], re.I) else 0
