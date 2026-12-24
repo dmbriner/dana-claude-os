@@ -222,13 +222,20 @@ def backfill(path):
 def name_of(n): return f'Problem Set {n}'
 
 
-def pick_facts(c, N, rnd, k=8):
+def pick_facts(c, N, rnd, k=8, consume=True):
     """8 drills for the Math Facts page: up to 4 tied to concepts she has missed or been shaky on lately, the rest at random,
     skipping any used in the last 2 sets."""
     if not MATH_FACTS.exists(): return []
     F = json.load(open(MATH_FACTS)); recent = set()
     for f in new_set_files()[-2:]: recent |= {x['p'] for x in json.load(open(f)).get('math_facts', [])}
     weak_c = ' '.join(r[0] or '' for r in c.execute("SELECT concept FROM scores WHERE result IN ('wrong','shaky') ORDER BY date DESC LIMIT 40")).lower()
+    cfg = json.load(open(CONFIG)) if CONFIG.exists() else {}
+    redo = cfg.get('math_redo')   # she skipped that set's Math Facts: give her the same ones again
+    if redo and (DATA / f'{redo}.json').exists() and (DATA / f'{redo}.json') != DATA / f'{name_of(N)}.json':
+        prev = json.load(open(DATA / f'{redo}.json')).get('math_facts', [])
+        if prev:
+            if consume: cfg.pop('math_redo'); json.dump(cfg, open(CONFIG, 'w'), indent=1, ensure_ascii=False)
+            return prev
     pool = [x for x in F if x['p'] not in recent] or F
     tied = [x for x in pool if any(t.lower() in weak_c for t in x.get('tags', []))]
     rnd.shuffle(tied); out = tied[:4]
@@ -435,7 +442,7 @@ def plan(args):
                   'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'collection': 'IB Vine' if k['source'] == 'IB Vine' else (k.get('collection') or k['source']), 'banks': k.get('firms', [])[:6],
                   'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
                   **({'basic_for': p['basic_for']} if p.get('basic_for') else {})})
-    facts = pick_facts(c, N, rnd)
+    facts = pick_facts(c, N, rnd, consume='--debug' not in args)
     S = {'name': name, 'math_facts': facts, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
          'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(),
          'note': f"{sum(q['kind'] == 'repeat' for q in Q)} repeats, {sum(q['kind'] == 'basic' for q in Q)} back-to-basics, "
