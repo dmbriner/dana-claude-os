@@ -445,6 +445,17 @@ def plan(args):
                   'kind': p['kind'], 'qtype': qtype(k), 'qid': k['qid'], 'source': src, 'collection': 'IB Vine' if k['source'] == 'IB Vine' else (k.get('collection') or k['source']), 'banks': k.get('firms', [])[:6],
                   'ibvine_question': k['question'] if k['source'] == 'IB Vine' else None,
                   **({'basic_for': p['basic_for']} if p.get('basic_for') else {})})
+    # Dana (2026-12-26): "if i keep getting stuff wrong ... put some more context in the question / do some explaining".
+    # A repeat or back-to-basics card whose question has missed before, or whose concept has 2+ misses, gets a primer:
+    # a short explainer printed under the question BEFORE she answers. Claude writes it at build time from her notes.
+    for q in Q:
+        if q['kind'] not in ('repeat', 'basic'): continue
+        rows = c.execute("SELECT result, concept, note FROM scores WHERE id=? ORDER BY date", (q['qid'],)).fetchall()
+        concept = next((r[1] for r in reversed(rows) if r[1]), None) or q.get('basic_for')
+        cmiss = c.execute("SELECT COUNT(*) FROM scores WHERE concept=? AND result IN ('wrong','shaky')", (concept,)).fetchone()[0] if concept else 0
+        if any(r[0] == 'wrong' for r in rows) or cmiss >= 2 or q['kind'] == 'basic':
+            q['needs_primer'] = True; q['primer'] = ''
+            q['past_notes'] = [r[2] for r in rows if r[2]] + ([f'concept "{concept}" missed {cmiss}x'] if concept else [])
     facts = pick_facts(c, N, rnd, consume='--debug' not in args)
     S = {'name': name, 'math_facts': facts, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
          'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(),
@@ -453,20 +464,22 @@ def plan(args):
          'instructions': ['Answer every question by hand before turning to the answer key.', 'Mark each one right, wrong or shaky, then tell Claude.'],
          'questions': Q}
     if '--debug' in args:   # a debug run only shows the picks; it never saves a plan (that would bump the set number)
-        for i, q in enumerate(Q, 1): print(f"Q{i} [{q['track']}/{q['kind']}] {q['q'][:100]!r}")
+        for i, q in enumerate(Q, 1): print(f"Q{i} [{q['track']}/{q['kind']}]{' [needs primer]' if q.get('needs_primer') else ''} {q['q'][:100]!r}")
         return
     DATA.mkdir(parents=True, exist_ok=True)
     f = DATA / f'{name}.json'
     json.dump(S, open(f, 'w'), ensure_ascii=False, indent=1)
     print(f'{name}: {S["note"]}\n{f}')
     for i, q in enumerate(Q, 1):
-        print(f"Q{i} [{q['track']}/{q['kind']}] {q['hint'][:90]}\n    {q['q'][:110]!r}")
+        print(f"Q{i} [{q['track']}/{q['kind']}]{' [needs primer]' if q.get('needs_primer') else ''} {q['hint'][:90]}\n    {q['q'][:110]!r}")
 
 
 def build(path):
     S = json.load(open(path))
     miss = [i + 1 for i, q in enumerate(S['questions']) if not q.get('concise', '').strip()]
     if miss: sys.exit(f'write the concise answer for Q{miss} first')
+    noprim = [i + 1 for i, q in enumerate(S['questions']) if q.get('needs_primer') and not q.get('primer', '').strip()]
+    if noprim: sys.exit(f'write the primer (context shown before she answers) for Q{noprim} first')
     noans = [i + 1 for i, q in enumerate(S['questions']) if not re.sub(r'Source:.*', '', q.get('answer', '')).strip()]
     if noans: sys.exit(f'Q{noans} have no answer (UNC Finance Terminal cards come without one): write a full answer first')
     PS_DIR.mkdir(parents=True, exist_ok=True)

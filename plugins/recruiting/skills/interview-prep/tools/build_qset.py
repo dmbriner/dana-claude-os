@@ -275,11 +275,13 @@ for i, q in enumerate(Q, 1):
     import math  # never let the writing lines spill onto a blank page: cap to what fits under the text
     nl = min(nl, int(23.5 - 0.75 * (math.ceil(len(q['q']) / 88) + (math.ceil(len(hint) / 105) if hint else 0)) - 1.5))
     if any(x.get('kind') == 'follow-up' for x in Q[i:i+1]): nl = q.get('lines', 10)
+    if q.get('primer'): nl = max(6, nl - 2 - math.ceil(len(q['primer']) / 95))
     if COMPACT: nl = q.get('lines', round(nl * 25 / 17) if PERQ else 4)
     newsec = sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None)
     cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if (COMPACT and not PERQ) else ('q full page', run)
     B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span> {src_chip(q)}</h3>{qtext(q["q"])}'
              + asked_row(q) + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
+             + (f'<div class="primer"><b>Before you answer</b>{paras(q["primer"])}</div>' if q.get('primer') else '')
              + '<div class="work">' + '<div class="ln"></div>' * nl + '</div></div>')
 
 if NOTEBOOK and lastmain:
@@ -401,6 +403,7 @@ body{{color:{t['ink']}}}
 .q h3{{color:{t['accent']}}}.q h3 span{{color:{t['ink']}}}
 .work .ln{{border-bottom:.6pt solid {t['rule']}}}
 .hint{{color:{t.get('hint', '#7a4a1c')}}}
+.primer{{margin:5pt 0 4pt;padding:5pt 8pt;border-left:2.5pt solid {t.get('rule', '#c9b8a8')};background:rgba(0,0,0,.025);font-size:.93em}}.primer b{{display:block;font-size:.85em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2pt}}
 .keycover{{page:bleed;background:{t['tint']};margin:0;padding:2.6in 0.9in 0;height:10.95in;overflow:hidden;box-sizing:border-box;border-top:12pt solid {t['accent']};break-after:page}}
 .keycover h2{{color:{t['accent']}}}
 .tag{{border-color:{t['accent']}}}.tag.c{{background:{t['tint2']}}}
