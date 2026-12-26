@@ -403,7 +403,7 @@ body{{color:{t['ink']}}}
 .q h3{{color:{t['accent']}}}.q h3 span{{color:{t['ink']}}}
 .work .ln{{border-bottom:.6pt solid {t['rule']}}}
 .hint{{color:{t.get('hint', '#7a4a1c')}}}
-.primer{{margin:5pt 0 4pt;padding:5pt 8pt;border-left:2.5pt solid {t.get('rule', '#c9b8a8')};background:rgba(0,0,0,.025);font-size:.93em}}.primer b{{display:block;font-size:.85em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2pt}}
+.primer{{margin:5pt 0 4pt;padding:5pt 8pt;border-left:2.5pt solid {t.get('rule', '#c9b8a8')};background:rgba(0,0,0,.025);font-size:.93em}}.primer>b{{display:block;font-size:.85em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2pt}}
 .keycover{{page:bleed;background:{t['tint']};margin:0;padding:2.6in 0.9in 0;height:10.95in;overflow:hidden;box-sizing:border-box;border-top:12pt solid {t['accent']};break-after:page}}
 .keycover h2{{color:{t['accent']}}}
 .tag{{border-color:{t['accent']}}}.tag.c{{background:{t['tint2']}}}

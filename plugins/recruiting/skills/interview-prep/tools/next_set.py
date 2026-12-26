@@ -451,7 +451,7 @@ def plan(args):
     for q in Q:
         if q['kind'] not in ('repeat', 'basic'): continue
         rows = c.execute("SELECT result, concept, note FROM scores WHERE id=? ORDER BY date", (q['qid'],)).fetchall()
-        concept = next((r[1] for r in reversed(rows) if r[1]), None) or q.get('basic_for')
+        concept = next((r[1] for r in reversed(rows) if r[1]), None) or (c.execute("SELECT concept FROM scores WHERE id=? AND concept IS NOT NULL ORDER BY date DESC", (q['basic_for'],)).fetchone() or [None])[0] if q.get('basic_for') else next((r[1] for r in reversed(rows) if r[1]), None)
         cmiss = c.execute("SELECT COUNT(*) FROM scores WHERE concept=? AND result IN ('wrong','shaky')", (concept,)).fetchone()[0] if concept else 0
         if any(r[0] == 'wrong' for r in rows) or cmiss >= 2 or q['kind'] == 'basic':
             q['needs_primer'] = True; q['primer'] = ''
