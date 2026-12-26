@@ -44,12 +44,13 @@ IBV = OUT / 'IB Vine Bank' / 'ibvine_bank.json'
 GUIDES = OUT / 'Guide Bank' / 'guide_bank.json'
 CONFIG = OUT / 'practice_config.json'
 FOLLOWUPS = OUT / 'follow_ups.json'   # Dana's own questions -> bank cards that answer them
-FOLLOWUP_CAP = 2
+FOLLOWUP_CAP = 4
 UFS = OUT / 'UFS Bank' / 'ufs_bank.json'   # UNC Finance Terminal: questions UNC students were asked (no answers)
-MIX = {'technical': 6, 'markets': 2, 'behavioral': 2}
-EXPLORE = {'technical': 2, 'markets': 1, 'behavioral': 0}   # slots kept for brand-new territory, unrelated to anything Dana asked or missed (Dana, 2026-12-23)
+MIX = {'technical': 14, 'markets': 2, 'behavioral': 2}   # Dana (2026-12-26): 20 per set, many more technicals
+MATH_Q = 2   # + 2 math questions (from math_facts.json) as real questions; replaced the Math Facts page she kept skipping
+EXPLORE = {'technical': 4, 'markets': 1, 'behavioral': 0}   # slots kept for brand-new territory, unrelated to anything Dana asked or missed (Dana, 2026-12-23)
 MATH_FACTS = OUT / 'math_facts.json'   # the "Math Facts" drill at the end of each set (formulas, rules of thumb, mental math); never question slots
-REPEAT_CAP = {'technical': 2, 'markets': 1, 'behavioral': 1}   # technical: 2 repeats + <=1 back-to-basics + 1 follow-up + 2 new-territory
+REPEAT_CAP = {'technical': 5, 'markets': 1, 'behavioral': 1}   # technical: 2 repeats + <=1 back-to-basics + 1 follow-up + 2 new-territory
 MUST_ORDER = ['Failure / mistake', 'Tell me about yourself / resume walk', 'Why banking', 'Strengths / weaknesses', 'Why this firm',
               'Leadership', 'Teamwork / conflict', 'What bankers do']
 FIRST_NEW_SET = 18  # Problem Sets 1-17 were the prebuilt IB Vine ones
@@ -227,7 +228,8 @@ def pick_facts(c, N, rnd, k=8, consume=True):
     skipping any used in the last 2 sets."""
     if not MATH_FACTS.exists(): return []
     F = json.load(open(MATH_FACTS)); recent = set()
-    for f in new_set_files()[-2:]: recent |= {x['p'] for x in json.load(open(f)).get('math_facts', [])}
+    for f in new_set_files()[-2:]:
+        J = json.load(open(f)); recent |= {x['p'] for x in J.get('math_facts', [])} | {q['q'] for q in J['questions'] if q.get('kind') == 'math'}
     weak_c = ' '.join(r[0] or '' for r in c.execute("SELECT concept FROM scores WHERE result IN ('wrong','shaky') ORDER BY date DESC LIMIT 40")).lower()
     cfg = json.load(open(CONFIG)) if CONFIG.exists() else {}
     redo = cfg.get('math_redo')   # she skipped that set's Math Facts: give her the same ones again
@@ -237,10 +239,12 @@ def pick_facts(c, N, rnd, k=8, consume=True):
             if consume: cfg.pop('math_redo'); json.dump(cfg, open(CONFIG, 'w'), indent=1, ensure_ascii=False)
             return prev
     pool = [x for x in F if x['p'] not in recent] or F
+    if k <= 4:   # as real questions: only worked problems with numbers, not "WACC = ?" one-liners
+        pool = [x for x in pool if re.search(r'\d', x['p']) and len(x['p']) > 25] or pool
     tied = [x for x in pool if any(t.lower() in weak_c for t in x.get('tags', []))]
-    rnd.shuffle(tied); out = tied[:4]
+    rnd.shuffle(tied); out = tied[:max(1, k // 2)]
     rest = [x for x in pool if x not in out]; rnd.shuffle(rest)
-    return [{'p': x['p'], 'a': x['a']} for x in out + rest[:k - len(out)]]
+    return [{'p': x['p'], 'a': x['a']} for x in (out + rest)[:k]]
 
 
 def new_set_files():
@@ -282,9 +286,9 @@ def plan(args):
     def excluded(i, txt=''):
         return i in xids or i in held or any(x.search(txt or '') for x in xpat)
 
-    fu = {}   # qid -> Dana's question it answers
-    for e in (json.load(open(FOLLOWUPS)) if FOLLOWUPS.exists() else []):
-        for i in e['qids']: fu.setdefault(i, e['question'])
+    fu, fu_age = {}, {}   # qid -> Dana's question it answers; queue position (newest = highest, goes first)
+    for j, e in enumerate(json.load(open(FOLLOWUPS)) if FOLLOWUPS.exists() else []):
+        for i in e['qids']: fu.setdefault(i, e['question']); fu_age[i] = j
 
     picked, used = [], set()
 
@@ -337,7 +341,7 @@ def plan(args):
         return card['qid'] not in used and card['qid'] not in logged and card['qid'] not in recent and norm(card['question']) not in logged_norm \
             and not excluded(card['qid'], card['question'] + ' ' + card.get('topic', '') + ' ' + card.get('group', '')) \
             and qtype(card) != 'Brain teasers' and 'Brain Teasers' not in card.get('topic', '') \
-            and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in recent_beh) and not near_dup(card) \
+            and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in recent_beh) and (card['qid'] in fu or not near_dup(card)) \
             and not (card['track'] == 'behavioral' and beh_type(card['question'])[0] in held_types)   # a held question's look-alikes wait too
 
     # 2. back to basics after a technical miss since the last set
@@ -349,7 +353,7 @@ def plan(args):
     misses.sort(key=mprio, reverse=True)
     nb = 0
     for i, cpt in misses:
-        if nb >= 1 or sum(p['track'] == 'technical' for p in picked) >= MIX['technical'] - EXPLORE['technical']: break
+        if nb >= 2 or sum(p['track'] == 'technical' for p in picked) >= MIX['technical'] - EXPLORE['technical']: break
         src = byq.get(i); txt = qtext.get(i, '')
         topic = src['topic'] if src else None
         vi = tfidf([{'question': txt}] + [k for k in cards if k['track'] == 'technical'])
@@ -377,7 +381,7 @@ def plan(args):
             rank = MUST_ORDER.index(t) if t in MUST_ORDER else None
             s += (9 - 2 * rank if rank is not None and not done_type else 2 if must else 2 * freq.get((tr, t), 0))
             s -= 3 if re.search(r'associate|lateral|mba|previous (firm|bank)|managing (analysts|a team)|over investment banking|instead of (investment )?banking', k['question'], re.I) else 0
-            s -= 4 if re.search(r'favou?rite (book|movie|show|food)', k['question'], re.I) else 0   # low-value filler
+            s -= 4 if re.search(r'favou?rite (book|movie|show|food|class)|least favou?rite|fun .*not on (your|the) resume|most recent book', k['question'], re.I) else 0   # low-value filler (Dana kept getting 'something fun not on your resume')
             wf = re.match(r'why (?!not|do|did|are|is|you|this|us|our|finance|banking|ib|investment)([A-Z][\w&.\- ]+)\??$', k['question'].strip(), re.I)
             s -= 4 if wf and not any(f.lower() in wf.group(1).lower() for f in firms) else 0   # "Why Evercore?" when she's interviewing elsewhere
         else:
@@ -388,7 +392,7 @@ def plan(args):
         s += 0.4 if k['source'] not in ('IB Vine', 'UNC Finance Terminal') else 0
         s += 1.0 if k['source'] == 'UNC Finance Terminal' else 0   # asked of UNC students: same pipeline as Dana
         s += (1 if tr == 'behavioral' else 1.5) if ((set(k.get('banks') or [k.get('bank')]) & firms) or k['topic'] in groups or k.get('group', '') in groups) else 0   # don't let a boost jump the must-know order
-        s += 30 if k['qid'] in fu else 0   # answers a question Dana asked: goes first
+        s += (30 + 0.5 * fu_age[k['qid']]) if k['qid'] in fu else 0   # answers a question Dana asked: goes first, newest first
         return s + rnd.random() * 0.6
 
     if '--debug' in args:
@@ -409,7 +413,8 @@ def plan(args):
         ranked = sorted(((score(k), k) for k in cards if k['track'] == tr and fresh(k)), key=lambda x: -x[0])
         pool = [k for _, k in ranked[:400] if uncovered(k) and not (tr == 'technical' and is_staple(k))][:25]
         if '--debug' in args: print(f'  explore pool [{tr}]: {len(pool)}', [p['question'][:40] for p in pool[:6]])
-        for k in rnd.sample(pool, min(EXPLORE[tr], len(pool), n - have)):
+        fu_ready = sum(1 for _, k in ranked if k['qid'] in fu)
+        for k in rnd.sample(pool, max(0, min(EXPLORE[tr], len(pool), n - have - min(FOLLOWUP_CAP, fu_ready)))):   # follow-ups keep their slots
             take(k, 'new', '', tr, {'explore': True}); have += 1; types_now[qtype(k)] += 1
         if '--debug' in args:
             for s_, k in ranked[:12] + [x for x in ranked if x[1]['source'] != 'IB Vine'][:4]: print(f'  [{tr}] {s_:5.2f} {qtype(k)[:24]:24s} {k.get("difficulty",""):8s} ab={k.get("asked_by")} {k["question"][:70]!r}')
@@ -456,11 +461,17 @@ def plan(args):
         if any(r[0] == 'wrong' for r in rows) or cmiss >= 2 or q['kind'] == 'basic':
             q['needs_primer'] = True; q['primer'] = ''
             q['past_notes'] = [r[2] for r in rows if r[2]] + ([f'concept "{concept}" missed {cmiss}x'] if concept else [])
-    facts = pick_facts(c, N, rnd, consume='--debug' not in args)
+    facts = pick_facts(c, N, rnd, k=MATH_Q, consume='--debug' not in args)
+    nt = sum(q['track'] == 'technical' for q in Q)
+    for j, x in enumerate(facts):   # math questions sit right after the technicals; Claude writes the worked answer at build time
+        Q.insert(nt + j, {'q': x['p'], 'tag': 'Math · Quick math', 'level': '', 'hint': 'Math · work it out on paper, then say it out loud', 'concise': '',
+                          'answer': x['a'], 'short_answer': x['a'], 'track': 'technical', 'kind': 'math', 'qtype': 'Math', 'qid': None, 'source': 'Math drill',
+                          'collection': 'Math drill', 'banks': [], 'ibvine_question': None})
+    facts = []
     S = {'name': name, 'math_facts': facts, 'course': 'Problem Set · Spaced Repetition', 'title': name, 'runhead': name, 'date': 'Made ' + today.strftime('%B %-d, %Y'),
-         'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(),
+         'theme': f'missoni-{cover_for(N)}', 'cover': cover_for(N), 'built': today.isoformat(), 'page_per_q': True,
          'note': f"{sum(q['kind'] == 'repeat' for q in Q)} repeats, {sum(q['kind'] == 'basic' for q in Q)} back-to-basics, "
-                 f"{sum(q['kind'] == 'new' for q in Q)} new · 6 technical, 2 markets, 2 behavioral.",
+                 f"{sum(q['kind'] == 'new' for q in Q)} new, {sum(q['kind'] == 'math' for q in Q)} math · {sum(q['track'] == 'technical' and q['kind'] != 'math' for q in Q)} technical, {sum(q['kind'] == 'math' for q in Q)} math, 2 markets, 2 behavioral.",
          'instructions': ['Answer every question by hand before turning to the answer key.', 'Mark each one right, wrong or shaky, then tell Claude.'],
          'questions': Q}
     if '--debug' in args:   # a debug run only shows the picks; it never saves a plan (that would bump the set number)

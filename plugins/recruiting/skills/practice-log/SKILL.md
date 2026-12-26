@@ -1,6 +1,6 @@
 ---
 name: practice-log
-description: Dana's practice system. Build her next Problem Set on demand (6 technical, 2 markets, 2 behavioral; spaced repetition of her misses + new questions picked by what interviews ask most), and log her results after each set (right, wrong, shaky, and what she didn't understand). Use when Dana says "make my next set", "give me a problem set", "make me a practice set", "I got 3 and 7 wrong on Problem Set 24", "here are my results", "log this", "I was shaky on…", "what am I weak on", "what's due", or "what gets asked most".
+description: Dana's practice system. Build her next Problem Set on demand (20 questions: 14 technical, 2 math, 2 markets, 2 behavioral; spaced repetition of her misses + new questions picked by what interviews ask most), and log her results after each set (right, wrong, shaky, and what she didn't understand). Use when Dana says "make my next set", "give me a problem set", "make me a practice set", "I got 3 and 7 wrong on Problem Set 24", "here are my results", "log this", "I was shaky on…", "what am I weak on", "what's due", or "what gets asked most".
 ---
 
 # Practice system (since Dec 22, 2026)
@@ -15,7 +15,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
 
 1. Run `python3 next_set.py plan`. Add `--firm X` / `--group "<IB Vine topic>"` for an interview Dana just mentioned; standing boosts live in `Career/Technicals/Question Bank/practice_config.json` (keep it current when interviews change). `--debug` shows the ranked candidates.
    - It writes `Career/Technicals/Problem Sets/.data/Problem Set N.json` (N continues from 18) and prints the 10 picks.
-   - Each set has 6 technical, 2 markets and 2 behavioral questions, always with **at least 4 new ones**:
+   - **Each set has 20 questions (Dana, 2026-12-26): 14 technical, 2 math, 2 markets, 2 behavioral**, one page each, section tabs. Technical: up to 5 repeats, up to 2 back-to-basics, up to 4 follow-ups (newest first, they keep their slots), 3+ new-territory, rest new. Always **at least 4 new ones**:
      - **Repeats:** questions she missed (back after 3 days) or was shaky on (back after 4 days). Then 7 and 14 days after each right answer; cleared after 3 rights in a row. Weak, frequently asked types go first.
      - **Back-to-basics:** at most 1 per set. After a technical miss since the last set, one Basic card on the same topic, then the topic goes back to Advanced.
      - **Follow-ups:** bank cards queued from questions Dana asked while logging (`follow_ups.json`, see step 2.4) come first among new questions, max 2 per set.
@@ -26,7 +26,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
        - Behavioral must-knows first, in this order: failure, tell me about yourself / resume walk, why banking, strengths/weaknesses, why this firm, leadership, teamwork, what bankers do. They return 21+ days after a right answer.
    - **Skips and pins (`practice_config.json`, Dana 2026-12-23):** `exclude_patterns` / `exclude_qids` are never picked (she's not recruiting for tech: no tech-banking questions). "N/A" in her results = add the qid to `exclude_qids`, don't log it. "Ask me this in K sets" = log it, then add `{"qid", "set": current+K, "note"}` to `scheduled`: it (and look-alike behaviorals) is held until that set, then forced in. `plan --debug` only prints; it never saves.
    - **New territory (Dana, 2026-12-23):** every set keeps 2 technical + 1 markets slot for questions unrelated to anything she has done or asked (TF-IDF similarity < 0.25 to every logged question and the follow-up queue), picked at random from the top-ranked. So technical = up to 2 repeats, ≤1 back-to-basics, follow-ups, 2 new territory. Reworded copies of done questions (similarity ≥ 0.6) and behavioral types done in the last 21 days are skipped.
-   - **Math Facts page, not questions (Dana, 2026-12-23):** brain teasers and pure math never take a question slot. Each set ends with a Math Facts drill (after the answers, own "Math" tab): 8 formulas / rules of thumb / mental math from `Question Bank/math_facts.json`, up to 4 tied to her recent misses, none from the last 2 sets. Add to that file when a formula comes up.
+   - **Math = 2 real questions (Dana, 2026-12-26; replaced the Math Facts page she kept skipping):** brain teasers never take a slot. Two math questions come from `Question Bank/math_facts.json` (problems with numbers only, one tied to a recent miss, none from the last 2 sets). **Rewrite each into a proper multi-part problem** with a worked answer; the drill line is only the seed. Add to that file when a formula comes up.
    - **"New" = never logged.** Questions from sets she never reported on count as new. Questions in the last 3 sets she hasn't reported yet are held back.
    - Pools:
      - IB Vine Bank: `Question Bank/IB Vine Bank/ibvine_bank.json`, all ~2,520 cards.
@@ -47,7 +47,7 @@ Tools in `plugins/recruiting/skills/interview-prep/tools/`:
 6. Add a Notion Tasks row: "Practice: Problem Set N", Do Date = Deadline = today. See memory: practice sheets → Notion tasks.
 7. Tell Dana the file and a one-line mix: repeats / back-to-basics / new, and the topics.
 
-## 2. Logging results ("Problem Set 24: missed 3 and 7, shaky on 5")
+## 2. Logging results ("Problem Set 30: missed 3 and 7, shaky on 5")
 
 1. Exact set name as in the Question Bank: `Problem Set N`, or an older `IB Vine Markets Set N` / `IB Vine Behavioral Set N` / `Technical Review Set N`. If it's missing, run `build_question_bank.py` first.
 2. Read the questions (`sqlite3 … "select a.qnum, q.question from appearances a join questions q using(id) where source_set='<set>'"`). Tag each miss with a short **concept**, reusing names from `practice_log.py weak` so patterns group. Add a **note** on what she didn't get, in her words.

@@ -180,6 +180,7 @@ SPLIT = (S.get('split_key', False) or '--split-key' in sys.argv) and '--one-pdf'
 NOTEBOOK = S.get('notebook', True)
 import notebook as nb
 PERQ = NOTEBOOK and sum(1 for q in Q if q.get('kind') != 'follow-up') <= 12   # one tab + one extra page per problem
+LAYOUT_PERQ = S.get('page_per_q', PERQ)   # Problem Sets: a page per question even at 20 questions; tabs switch to sections past 12
 COMPACT = S.get('compact', True)                                    # tight lines, questions flow (no page per question)
 BUL = r'^\s*(?:[-•*]|\d+[.)])\s+'
 def auto_concise(t):
@@ -276,9 +277,9 @@ for i, q in enumerate(Q, 1):
     nl = min(nl, int(23.5 - 0.75 * (math.ceil(len(q['q']) / 88) + (math.ceil(len(hint) / 105) if hint else 0)) - 1.5))
     if any(x.get('kind') == 'follow-up' for x in Q[i:i+1]): nl = q.get('lines', 10)
     if q.get('primer'): nl = max(6, nl - 2 - math.ceil(len(q['primer']) / 95))
-    if COMPACT: nl = q.get('lines', round(nl * 25 / 17) if PERQ else 4)
+    if COMPACT: nl = q.get('lines', round(nl * 25 / 17) if LAYOUT_PERQ else 4)
     newsec = sec_of(q) != (sec_of(Q[i - 2]) if i > 1 else None)
-    cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if (COMPACT and not PERQ) else ('q full page', run)
+    cls, rh = ('q full' + (' newsec' if newsec else ''), run if newsec else '') if (COMPACT and not LAYOUT_PERQ) else ('q full page', run)
     B.append(f'<div class="{cls}">{rh}<h3><span class="mk">[[q{i}]]</span>Question {i} <span>[{fmt(q.get("tag", ""))}]</span> {src_chip(q)}</h3>{qtext(q["q"])}'
              + asked_row(q) + (f'<p class="hint">{fmt(hint)}</p>' if hint else '')
              + (f'<div class="primer"><b>Before you answer</b>{paras(q["primer"])}</div>' if q.get('primer') else '')
